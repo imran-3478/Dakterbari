@@ -57,7 +57,12 @@ jobs:
           PY
       - run: flutter pub get
       - name: Build release APK (debug-signed, MVP test only)
-        run: flutter build apk --release
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee /tmp/build.log || {
+            grep -iE 'error|failed|exception' /tmp/build.log | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
       - name: Publish APK to per-build GitHub Release
         uses: softprops/action-gh-release@v2
         with:
