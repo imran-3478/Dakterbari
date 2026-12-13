@@ -16,7 +16,7 @@ const kAddress = 'কুচলীপাড়া, বেড়বাড়ী, �
 // ---------- Theme ----------
 const kPrimary = Color(0xFF0B7A75); // teal-green
 const kSecondary = Color(0xFF0E5FA8); // medical blue
-const kBg = Color(0xFFF2F8F8);
+const kBg = Colors.white;
 
 void main() => runApp(const DaktarbariApp());
 
@@ -101,6 +101,13 @@ class LocalStore {
       'status': 'অপেক্ষমাণ',
     });
   }
+}
+
+// ---------- Shared cart ----------
+class CartStore {
+  static final Map<Medicine, int> items = {};
+  static int get count => items.values.fold(0, (a, b) => a + b);
+  static int get total => items.entries.fold(0, (a, e) => a + e.key.price * e.value);
 }
 
 // ---------- Backend: Supabase REST (live) ----------
@@ -258,7 +265,7 @@ class _SplashScreenState extends State<SplashScreen> {
     super.initState();
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) {
-        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeScreen()));
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainShell()));
       }
     });
   }
@@ -305,64 +312,144 @@ class ServiceItem {
   const ServiceItem(this.title, this.subtitle, this.icon, this.color, this.page);
 }
 
+class MainShell extends StatefulWidget {
+  const MainShell({super.key});
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  int tab = 0;
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      HomeScreen(onGoMedicines: () => setState(() => tab = 1)),
+      const MedicineScreen(),
+      const CartScreen(),
+      const MyRequestsScreen(),
+      const ContactScreen(),
+    ];
+    return Scaffold(
+      body: IndexedStack(index: tab, children: pages),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (i) => setState(() => tab = i),
+        backgroundColor: Colors.white,
+        indicatorColor: kPrimary.withOpacity(0.15),
+        destinations: [
+          const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: kPrimary), label: 'হোম'),
+          const NavigationDestination(icon: Icon(Icons.medication_outlined), selectedIcon: Icon(Icons.medication, color: kPrimary), label: 'ওষুধ'),
+          NavigationDestination(
+            icon: Badge(isLabelVisible: CartStore.count > 0, label: Text('${CartStore.count}'), child: const Icon(Icons.shopping_cart_outlined)),
+            selectedIcon: Badge(isLabelVisible: CartStore.count > 0, label: Text('${CartStore.count}'), child: const Icon(Icons.shopping_cart, color: kPrimary)),
+            label: 'কার্ট',
+          ),
+          const NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long, color: kPrimary), label: 'আমার অর্ডার'),
+          const NavigationDestination(icon: Icon(Icons.support_agent_outlined), selectedIcon: Icon(Icons.support_agent, color: kPrimary), label: 'যোগাযোগ'),
+        ],
+      ),
+    );
+  }
+}
+
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  final VoidCallback? onGoMedicines;
+  const HomeScreen({super.key, this.onGoMedicines});
 
   @override
   Widget build(BuildContext context) {
     final services = <ServiceItem>[
-      ServiceItem('মেডিসিন সাপ্লাই', 'E-Pharmacy • ঘরে ডেলিভারি', Icons.medication, kPrimary, () => const MedicineScreen()),
+      ServiceItem('মেডিসিন সাপ্লাই', 'E-Pharmacy', Icons.medication, kPrimary, () => const MedicineScreen()),
       ServiceItem('দাঁতের ডাক্তার', 'সিরিয়াল বুকিং', Icons.medical_services, kSecondary, () => const RequestFormScreen(type: 'দাঁতের ডাক্তার', serviceType: 'dental', hint: 'দাঁতের সমস্যা লিখুন (যেমন: দাঁত ব্যথা)')),
-      ServiceItem('ডাক্তার অ্যাপয়েন্টমেন্ট', 'বিভাগ ও সময় বেছে নিন', Icons.calendar_month, const Color(0xFF2E7D32), () => const AppointmentScreen()),
+      ServiceItem('ডাক্তার অ্যাপয়েন্টমেন্ট', 'সিরিয়াল নিন', Icons.calendar_month, const Color(0xFF2E7D32), () => const AppointmentScreen()),
       ServiceItem('হোমিও ডাক্তার', 'পরামর্শ ও সিরিয়াল', Icons.spa, const Color(0xFF6A8E3F), () => const RequestFormScreen(type: 'হোমিও ডাক্তার', serviceType: 'homeo', hint: 'আপনার সমস্যা লিখুন')),
       ServiceItem('পরীক্ষা-নিরীক্ষা', 'ল্যাব টেস্ট বুকিং', Icons.biotech, const Color(0xFF7B4FA6), () => const RequestFormScreen(type: 'পরীক্ষা-নিরীক্ষা', serviceType: 'lab_test', hint: 'কোন পরীক্ষা করাতে চান লিখুন (যেমন: রক্ত পরীক্ষা)')),
-      ServiceItem('হোম সার্ভিস', 'বাসায় নার্সিং সেবা', Icons.home, const Color(0xFFC26A1B), () => const RequestFormScreen(type: 'হোম সার্ভিস', serviceType: 'home_service', hint: 'কী সেবা লাগবে লিখুন (যেমন: ইনজেকশন, ড্রেসিং)')),
-      ServiceItem('এম্বুলেন্স', 'জরুরি এম্বুলেন্স', Icons.emergency, const Color(0xFFC62828), () => const AmbulanceScreen()),
-      ServiceItem('ফ্রী পরামর্শ', 'প্রাথমিক স্বাস্থ্য পরামর্শ', Icons.support_agent, const Color(0xFF00838F), () => const RequestFormScreen(type: 'ফ্রী পরামর্শ', serviceType: 'free_advice', hint: 'আপনার প্রশ্ন / সমস্যা লিখুন')),
+      ServiceItem('হোম সার্ভিস', 'বাসায় নার্সিং', Icons.home, const Color(0xFFC26A1B), () => const RequestFormScreen(type: 'হোম সার্ভিস', serviceType: 'home_service', hint: 'কী সেবা লাগবে লিখুন (যেমন: ইনজেকশন, ড্রেসিং)')),
+      ServiceItem('এম্বুলেন্স', 'জরুরি সেবা', Icons.emergency, const Color(0xFFC62828), () => const AmbulanceScreen()),
+      ServiceItem('ফ্রী পরামর্শ', 'স্বাস্থ্য পরামর্শ', Icons.support_agent, const Color(0xFF00838F), () => const RequestFormScreen(type: 'ফ্রী পরামর্শ', serviceType: 'free_advice', hint: 'আপনার প্রশ্ন / সমস্যা লিখুন')),
     ];
+    const categories = ['সব ওষুধ', 'জ্বর-ব্যথা', 'গ্যাস্ট্রিক', 'অ্যালার্জি', 'অ্যান্টিবায়োটিক', 'ভিটামিন', 'সিরাপ'];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('ডাক্তারবাড়ী')),
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black87,
+        elevation: 0,
+        titleSpacing: 16,
+        title: const Row(children: [
+          LogoMark(size: 42),
+          SizedBox(width: 10),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('ডাক্তারবাড়ী', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: kPrimary)),
+            Row(children: [
+              Icon(Icons.location_on, size: 14, color: Colors.grey),
+              Text(' সখিপুর, টাঙ্গাইল', style: TextStyle(fontSize: 13, color: Colors.grey)),
+            ]),
+          ]),
+        ]),
+        actions: [
+          IconButton(onPressed: callPhone, icon: const Icon(Icons.call, color: kPrimary, size: 28)),
+          IconButton(onPressed: () => openWhatsApp('আসসালামু আলাইকুম, ডাক্তারবাড়ী থেকে সেবা নিতে চাই।'), icon: const Icon(Icons.chat, color: Color(0xFF25D366), size: 28)),
+        ],
+      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
         children: [
+          // Prominent rounded search (Arogga/MedEasy style)
+          InkWell(
+            onTap: onGoMedicines,
+            borderRadius: BorderRadius.circular(30),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F5),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: const Color(0xFFD9E6E6)),
+              ),
+              child: const Row(children: [
+                Icon(Icons.search, color: kPrimary, size: 28),
+                SizedBox(width: 10),
+                Text('ওষুধ খুঁজুন...', style: TextStyle(fontSize: 18, color: Colors.grey)),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Offer banner
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               gradient: const LinearGradient(colors: [kPrimary, kSecondary]),
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [LogoMark(size: 72), SizedBox(width: 14), Text('ডাক্তারবাড়ী', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Colors.white))]),
-                SizedBox(height: 4),
-                Text(kSlogan, style: TextStyle(fontSize: 18, color: Colors.white70)),
-                SizedBox(height: 6),
-                Text('এক অ্যাপেই ওষুধ, ডাক্তার, পরীক্ষা ও জরুরি সেবা', style: TextStyle(fontSize: 16, color: Colors.white)),
-              ],
-            ),
+            child: Row(children: [
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('ঘরে বসে ওষুধ অর্ডার করুন', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+                  SizedBox(height: 6),
+                  Text('প্রেসক্রিপশন পাঠান, আমরা পৌঁছে দেব
+Always আপনার পাশে...', style: TextStyle(fontSize: 15, color: Colors.white70)),
+                ]),
+              ),
+              const LogoMark(size: 76),
+            ]),
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: callPhone,
-                  icon: const Icon(Icons.call, size: 26),
-                  label: const Text('কল করুন'),
-                ),
+          const SizedBox(height: 18),
+          // Category chips
+          SizedBox(
+            height: 44,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: categories.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, i) => ActionChip(
+                label: Text(categories[i], style: TextStyle(fontSize: 16, color: i == 0 ? Colors.white : kPrimary, fontWeight: FontWeight.bold)),
+                backgroundColor: i == 0 ? kPrimary : const Color(0xFFE6F4F3),
+                side: BorderSide.none,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                onPressed: onGoMedicines,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => openWhatsApp('আসসালামু আলাইকুম, ডাক্তারবাড়ী থেকে সেবা নিতে চাই।'),
-                  icon: const Icon(Icons.chat, size: 26),
-                  label: const Text('WhatsApp'),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
-                ),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 20),
           const Text('আমাদের সেবাসমূহ', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
@@ -372,71 +459,129 @@ class HomeScreen extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             itemCount: services.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.95,
+              crossAxisCount: 4,
+              mainAxisSpacing: 14,
+              crossAxisSpacing: 10,
+              childAspectRatio: 0.72,
             ),
             itemBuilder: (context, i) {
               final s = services[i];
-              return Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => s.page())),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircleAvatar(radius: 32, backgroundColor: s.color.withOpacity(0.15), child: Icon(s.icon, size: 36, color: s.color)),
-                        const SizedBox(height: 10),
-                        Text(s.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 4),
-                        Text(s.subtitle, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Colors.grey.shade700)),
-                      ],
-                    ),
+              return InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => s.page())),
+                child: Column(children: [
+                  Container(
+                    width: 64, height: 64,
+                    decoration: BoxDecoration(color: s.color.withOpacity(0.12), borderRadius: BorderRadius.circular(20)),
+                    child: Icon(s.icon, size: 34, color: s.color),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  Text(s.title, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, height: 1.15)),
+                ]),
               );
             },
           ),
-          const SizedBox(height: 16),
-          Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: ListTile(
-              leading: const Icon(Icons.upload_file, color: kPrimary, size: 34),
-              title: const Text('প্রেসক্রিপশন পাঠান', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-              subtitle: const Text('ছবি পাঠান, আমরা ওষুধের দাম জানিয়ে দেব', style: TextStyle(fontSize: 15)),
-              trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrescriptionScreen())),
-            ),
-          ),
-          Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: ListTile(
-              leading: const Icon(Icons.list_alt, color: kSecondary, size: 34),
-              title: const Text('আমার অর্ডার / অনুরোধ', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-              subtitle: const Text('আপনার পাঠানো সব অনুরোধ দেখুন', style: TextStyle(fontSize: 15)),
-              trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyRequestsScreen())),
-            ),
-          ),
-          Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: ListTile(
-              leading: const Icon(Icons.info, color: kPrimary, size: 34),
-              title: const Text('যোগাযোগ ও ঠিকানা', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-              subtitle: const Text(kAddress, style: TextStyle(fontSize: 15)),
-              trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContactScreen())),
-            ),
-          ),
           const SizedBox(height: 8),
-          const Center(child: Text('$kAppName\n$kSlogan', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 14))),
+          // Prescription banner card
+          InkWell(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrescriptionScreen())),
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(color: const Color(0xFFE6F4F3), borderRadius: BorderRadius.circular(20), border: Border.all(color: kPrimary.withOpacity(0.35))),
+              child: const Row(children: [
+                Icon(Icons.upload_file, color: kPrimary, size: 46),
+                SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('প্রেসক্রিপশন আপলোড করুন', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: kPrimary)),
+                    Text('ছবি পাঠান, ফার্মাসিস্ট যাচাই করে দাম জানিয়ে দেবেন', style: TextStyle(fontSize: 15)),
+                  ]),
+                ),
+                Icon(Icons.arrow_forward_ios, color: kPrimary),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: ElevatedButton.icon(onPressed: callPhone, icon: const Icon(Icons.call, size: 26), label: const Text('কল করুন'))),
+            const SizedBox(width: 12),
+            Expanded(child: ElevatedButton.icon(
+              onPressed: () => openWhatsApp('আসসালামু আলাইকুম, ডাক্তারবাড়ী থেকে সেবা নিতে চাই।'),
+              icon: const Icon(Icons.chat, size: 26),
+              label: const Text('WhatsApp'),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
+            )),
+          ]),
+          const SizedBox(height: 16),
+          const Center(child: Text('$kAddress\n$kMobile', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 14))),
         ],
       ),
+    );
+  }
+}
+
+// ---------- Cart tab ----------
+class CartScreen extends StatefulWidget {
+  const CartScreen({super.key});
+  @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  @override
+  Widget build(BuildContext context) {
+    final entries = CartStore.items.entries.toList();
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(title: const Text('আমার কার্ট')),
+      body: entries.isEmpty
+          ? const Center(child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.shopping_cart_outlined, size: 90, color: Colors.grey),
+                SizedBox(height: 16),
+                Text('কার্ট খালি আছে', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                SizedBox(height: 8),
+                Text('ওষুধ ট্যাব থেকে ওষুধ যোগ করুন', style: TextStyle(fontSize: 17, color: Colors.grey)),
+              ]),
+            ))
+          : Column(children: [
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(14),
+                  itemCount: entries.length,
+                  itemBuilder: (context, i) {
+                    final e = entries[i];
+                    return Card(
+                      elevation: 1,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFE3ECEC))),
+                      child: ListTile(
+                        leading: const CircleAvatar(radius: 26, backgroundColor: Color(0xFFE6F4F3), child: Icon(Icons.medication, color: kPrimary)),
+                        title: Text(e.key.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                        subtitle: Text('৳${e.key.price} × ${e.value} = ৳${e.key.price * e.value}', style: const TextStyle(fontSize: 15)),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(icon: const Icon(Icons.remove_circle, color: kPrimary, size: 30),
+                              onPressed: () => setState(() => e.value == 1 ? CartStore.items.remove(e.key) : CartStore.items[e.key] = e.value - 1)),
+                          Text('${e.value}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          IconButton(icon: const Icon(Icons.add_circle, color: kPrimary, size: 30),
+                              onPressed: () => setState(() => CartStore.items[e.key] = e.value + 1)),
+                        ]),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CheckoutScreen(cart: Map.of(CartStore.items)))),
+                    child: Text('অর্ডার করুন (${CartStore.count}টি) • মোট ৳${CartStore.total}'),
+                  ),
+                ),
+              ),
+            ]),
     );
   }
 }
@@ -481,7 +626,7 @@ class MedicineScreen extends StatefulWidget {
 
 class _MedicineScreenState extends State<MedicineScreen> {
   String query = '';
-  final Map<Medicine, int> cart = {};
+  Map<Medicine, int> get cart => CartStore.items;
   List<Medicine> medicines = kMedicines;
 
   @override
@@ -492,8 +637,8 @@ class _MedicineScreenState extends State<MedicineScreen> {
     });
   }
 
-  int get cartCount => cart.values.fold(0, (a, b) => a + b);
-  int get cartTotal => cart.entries.fold(0, (a, e) => a + e.key.price * e.value);
+  int get cartCount => CartStore.count;
+  int get cartTotal => CartStore.total;
 
   @override
   Widget build(BuildContext context) {
@@ -510,52 +655,69 @@ class _MedicineScreenState extends State<MedicineScreen> {
               onChanged: (v) => setState(() => query = v),
               style: const TextStyle(fontSize: 18),
               decoration: const InputDecoration(
-                hintText: 'ওষুধের নাম খুঁজুন...',
+                hintText: 'ওষুধ খুঁজুন...',
                 prefixIcon: Icon(Icons.search, size: 28),
               ),
             ),
           ),
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: GridView.builder(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
               itemCount: list.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.68,
+              ),
               itemBuilder: (context, i) {
                 final m = list[i];
                 final qty = cart[m] ?? 0;
-                return Card(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        const CircleAvatar(radius: 28, backgroundColor: Color(0xFFE0F2F1), child: Icon(Icons.medication, color: kPrimary, size: 30)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(m.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                              Text('${m.generic} • ${m.company}', style: TextStyle(fontSize: 14, color: Colors.grey.shade700)),
-                              Text(m.pack, style: TextStyle(fontSize: 14, color: Colors.grey.shade700)),
-                              Text('৳${m.price}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kPrimary)),
-                            ],
-                          ),
-                        ),
-                        qty == 0
-                            ? ElevatedButton(
-                                onPressed: () => setState(() => cart[m] = 1),
-                                style: ElevatedButton.styleFrom(minimumSize: const Size(96, 50)),
-                                child: const Text('যোগ করুন', style: TextStyle(fontSize: 16)),
-                              )
-                            : Row(
-                                children: [
-                                  IconButton(iconSize: 32, onPressed: () => setState(() => qty == 1 ? cart.remove(m) : cart[m] = qty - 1), icon: const Icon(Icons.remove_circle, color: kPrimary)),
-                                  Text('$qty', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                                  IconButton(iconSize: 32, onPressed: () => setState(() => cart[m] = qty + 1), icon: const Icon(Icons.add_circle, color: kPrimary)),
-                                ],
-                              ),
-                      ],
-                    ),
+                return Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFE3ECEC)),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 3))],
+                  ),
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        height: 84,
+                        width: double.infinity,
+                        decoration: BoxDecoration(color: const Color(0xFFE6F4F3), borderRadius: BorderRadius.circular(14)),
+                        child: const Icon(Icons.medication, size: 52, color: kPrimary),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(m.name, maxLines: 2, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, height: 1.15)),
+                      const SizedBox(height: 3),
+                      Text('${m.generic} • ${m.company}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+                      Text(m.pack, style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+                      const Spacer(),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('৳${m.price}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: kPrimary)),
+                          qty == 0
+                              ? ElevatedButton(
+                                  onPressed: () => setState(() => cart[m] = 1),
+                                  style: ElevatedButton.styleFrom(minimumSize: const Size(76, 42), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                                  child: const Text('যোগ করুন', style: TextStyle(fontSize: 14.5)),
+                                )
+                              : Row(mainAxisSize: MainAxisSize.min, children: [
+                                  IconButton(iconSize: 30, padding: EdgeInsets.zero, constraints: const BoxConstraints(),
+                                      onPressed: () => setState(() => qty == 1 ? cart.remove(m) : cart[m] = qty - 1),
+                                      icon: const Icon(Icons.remove_circle, color: kPrimary)),
+                                  Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text('$qty', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                                  IconButton(iconSize: 30, padding: EdgeInsets.zero, constraints: const BoxConstraints(),
+                                      onPressed: () => setState(() => cart[m] = qty + 1),
+                                      icon: const Icon(Icons.add_circle, color: kPrimary)),
+                                ]),
+                        ],
+                      ),
+                    ],
                   ),
                 );
               },
