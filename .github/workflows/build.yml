@@ -55,6 +55,17 @@ jobs:
               os.makedirs(folder, exist_ok=True)
               src.resize((size, size), Image.LANCZOS).save(f'{folder}/ic_launcher.png')
           PY
+      - name: Disable release lint (image_picker lintVital crash on new AGP)
+        run: |
+          python3 - <<'PYEOF'
+          import os
+          for p, snippet in [
+            ('android/app/build.gradle.kts', '\nandroid { lint { checkReleaseBuilds = false; abortOnError = false } }\n'),
+            ('android/app/build.gradle', '\nandroid { lintOptions { checkReleaseBuilds false; abortOnError false } }\n'),
+          ]:
+              if os.path.exists(p):
+                  open(p,'a').write(snippet); print('patched',p)
+          PYEOF
       - run: flutter pub get
       - name: Build release APK (debug-signed, MVP test only)
         run: |
