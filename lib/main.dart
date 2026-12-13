@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 // ---------- Business info (exact, from client) ----------
-const kAppName = 'Daktarbari - ডাক্তারবাড়ী';
+const kAppName = 'Daktarbari';
 const kSlogan = 'Always আপনার পাশে...';
 const kMobile = '01721604349';
 const kWhatsApp = '+8801721604349';
@@ -323,7 +323,7 @@ class _SplashScreenState extends State<SplashScreen> {
           children: [
             LogoMark(size: 120, light: true),
             SizedBox(height: 20),
-            Text('ডাক্তারবাড়ী', style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Colors.white)),
+            Text('Daktarbari', style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Colors.white)),
             SizedBox(height: 8),
             Text(kSlogan, style: TextStyle(fontSize: 20, color: Colors.white70)),
           ],
@@ -424,7 +424,7 @@ class HomeScreen extends StatelessWidget {
           LogoMark(size: 42),
           SizedBox(width: 10),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('ডাক্তারবাড়ী', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: kPrimary)),
+            Text('Daktarbari', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: kPrimary)),
             Row(children: [
               Icon(Icons.location_on, size: 14, color: Colors.grey),
               Text(' সখিপুর, টাঙ্গাইল', style: TextStyle(fontSize: 13, color: Colors.grey)),
@@ -1251,7 +1251,7 @@ class ContactScreen extends StatelessWidget {
         children: [
           const Center(child: LogoMark(size: 100)),
           const SizedBox(height: 16),
-          const Center(child: Text('ডাক্তারবাড়ী', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold))),
+          const Center(child: Text('Daktarbari', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold))),
           const Center(child: Text(kSlogan, style: TextStyle(fontSize: 18, color: Colors.grey))),
           const SizedBox(height: 26),
           const Card(child: ListTile(leading: Icon(Icons.location_on, color: kPrimary, size: 32), title: Text('ঠিকানা', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), subtitle: Text(kAddress, style: TextStyle(fontSize: 17)))),
