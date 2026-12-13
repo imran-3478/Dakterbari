@@ -427,8 +427,7 @@ class HomeScreen extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('ঘরে বসে ওষুধ অর্ডার করুন', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
                   SizedBox(height: 6),
-                  Text('প্রেসক্রিপশন পাঠান, আমরা পৌঁছে দেব
-Always আপনার পাশে...', style: TextStyle(fontSize: 15, color: Colors.white70)),
+                  Text('প্রেসক্রিপশন পাঠান, আমরা পৌঁছে দেব\nAlways আপনার পাশে...', style: TextStyle(fontSize: 15, color: Colors.white70)),
                 ]),
               ),
               const LogoMark(size: 76),
