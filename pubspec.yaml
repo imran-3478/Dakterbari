@@ -1,0 +1,27 @@
+name: daktarbari
+description: "Daktarbari - ডাক্তারবাড়ী | Always আপনার পাশে..."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  url_launcher: ^6.3.0
+  http: ^1.2.0
+  # Phase 2 (prescription photo upload) — pinned, do not upgrade blindly:
+  # image_picker: 1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo_circle.png
+    - assets/logo.jpg

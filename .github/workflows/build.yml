@@ -1,0 +1,50 @@
+name: Build Daktarbari APK
+permissions:
+  contents: write
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate Android scaffold (repo ships lib/ only)
+        run: |
+          cp lib/main.dart /tmp/main.dart.bak
+          cp pubspec.yaml /tmp/pubspec.yaml.bak
+          flutter create --platforms=android --org com.daktarbari --project-name daktarbari .
+          cp /tmp/main.dart.bak lib/main.dart
+          cp /tmp/pubspec.yaml.bak pubspec.yaml
+          # INTERNET permission (release manifest lacks it by default)
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+          # App label
+          sed -i 's/android:label="daktarbari"/android:label="ডাক্তারবাড়ী"/' android/app/src/main/AndroidManifest.xml || true
+          # Real client logo as launcher icon (all densities)
+          python3 - <<'PY'
+          from PIL import Image
+          import os
+          src = Image.open('assets/icon-1024.png').convert('RGB')
+          for name, size in {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}.items():
+              folder = f'android/app/src/main/res/mipmap-{name}'
+              os.makedirs(folder, exist_ok=True)
+              src.resize((size, size), Image.LANCZOS).save(f'{folder}/ic_launcher.png')
+          PY
+      - run: flutter pub get
+      - name: Build release APK (debug-signed, MVP test only)
+        run: flutter build apk --release
+      - name: Publish APK to per-build GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Daktarbari build ${{ github.run_number }}
+          files: build/app/outputs/flutter-apk/app-release.apk
