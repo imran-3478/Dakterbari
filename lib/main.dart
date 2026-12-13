@@ -2,6 +2,8 @@
 // Bengali UI, big buttons/text (elderly-friendly), local sample data.
 // Backend: Supabase-ready service layer stub (see BackendService below).
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
@@ -213,16 +215,45 @@ class BackendService {
     return r == true;
   }
 
+  /// Upload prescription photo to Supabase Storage bucket 'prescriptions'.
+  /// Returns public URL on success, null on failure.
+  static Future<String?> uploadPrescriptionImage(Uint8List bytes, String phone) async {
+    final safePhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final filename = '${DateTime.now().millisecondsSinceEpoch}_$safePhone.jpg';
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$kSupabaseUrl/storage/v1/object/prescriptions/$filename'),
+            headers: {
+              'apikey': kSupabaseKey,
+              'Authorization': 'Bearer $kSupabaseKey',
+              'Content-Type': 'image/jpeg',
+              'x-upsert': 'true',
+            },
+            body: bytes,
+          )
+          .timeout(const Duration(seconds: 60));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return '$kSupabaseUrl/storage/v1/object/public/prescriptions/$filename';
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<bool> submitPrescription({
     required String name,
     required String phone,
     required String address,
+    String? imagePath,
   }) async {
     LocalStore.add('প্রেসক্রিপশন', '$name, $phone, $address');
     final r = await _post('prescriptions', {
       'customer_name': name,
       'customer_phone': phone,
       'address': address,
+      if (imagePath != null) 'image_path': imagePath,
     });
     return r == true;
   }
@@ -814,7 +845,7 @@ class BigField extends StatelessWidget {
   }
 }
 
-// ---------- Prescription upload (placeholder flow, Phase 1) ----------
+// ---------- Prescription upload (real: camera/gallery + Supabase Storage) ----------
 class PrescriptionScreen extends StatefulWidget {
   const PrescriptionScreen({super.key});
   @override
@@ -826,7 +857,68 @@ class _PrescriptionScreenState extends State<PrescriptionScreen> {
   final name = TextEditingController();
   final phone = TextEditingController();
   final address = TextEditingController();
-  bool photoPicked = false; // Phase 2: image_picker 1.0.8 + Supabase Storage
+  Uint8List? photoBytes;
+  bool sending = false;
+
+  Future<void> pickPhoto(ImageSource source) async {
+    try {
+      final picked = await ImagePicker().pickImage(source: source, imageQuality: 80, maxWidth: 1600);
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (mounted) setState(() => photoBytes = bytes);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ছবি নেওয়া যায়নি। আবার চেষ্টা করুন।', style: TextStyle(fontSize: 17))),
+        );
+      }
+    }
+  }
+
+  void showPickSheet() {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.camera_alt, size: 32, color: kPrimary),
+            title: const Text('ক্যামেরা দিয়ে ছবি তুলুন', style: TextStyle(fontSize: 19)),
+            onTap: () { Navigator.pop(ctx); pickPhoto(ImageSource.camera); },
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library, size: 32, color: kPrimary),
+            title: const Text('গ্যালারি থেকে ছবি বেছে নিন', style: TextStyle(fontSize: 19)),
+            onTap: () { Navigator.pop(ctx); pickPhoto(ImageSource.gallery); },
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> submit() async {
+    if (!formKey.currentState!.validate()) return;
+    if (photoBytes == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('প্রথমে প্রেসক্রিপশনের ছবি বেছে নিন।', style: TextStyle(fontSize: 17))),
+      );
+      return;
+    }
+    setState(() => sending = true);
+    final imageUrl = await BackendService.uploadPrescriptionImage(photoBytes!, phone.text.trim());
+    final ok = await BackendService.submitPrescription(
+      name: name.text.trim(),
+      phone: phone.text.trim(),
+      address: address.text.trim(),
+      imagePath: imageUrl,
+    );
+    if (!mounted) return;
+    setState(() => sending = false);
+    if (imageUrl != null && ok) {
+      showDone(context, 'প্রেসক্রিপশন পৌঁছেছে। যাচাই করে দাম জানিয়ে কল করব।');
+    } else {
+      showDone(context, 'ছবি আপলোড করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন, অথবা WhatsApp-এ ছবি পাঠান / কল করুন: 01721604349');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -841,24 +933,47 @@ class _PrescriptionScreenState extends State<PrescriptionScreen> {
                 style: TextStyle(fontSize: 17)),
             const SizedBox(height: 18),
             InkWell(
-              onTap: () => setState(() => photoPicked = true),
+              onTap: sending ? null : showPickSheet,
               child: Container(
-                height: 190,
+                height: 220,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   border: Border.all(color: kPrimary, width: 2),
                   borderRadius: BorderRadius.circular(18),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(photoPicked ? Icons.check_circle : Icons.camera_alt, size: 64, color: kPrimary),
-                    const SizedBox(height: 10),
-                    Text(photoPicked ? 'ছবি নির্বাচিত হয়েছে ✓' : 'এখানে চাপ দিয়ে ছবি তুলুন / বেছে নিন',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    const Text('(পরের ধাপে আসল ছবি আপলোড চালু হবে)', style: TextStyle(fontSize: 14, color: Colors.grey)),
-                  ],
-                ),
+                clipBehavior: Clip.antiAlias,
+                child: photoBytes == null
+                    ? const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.camera_alt, size: 64, color: kPrimary),
+                          SizedBox(height: 10),
+                          Text('এখানে চাপ দিয়ে ছবি তুলুন / বেছে নিন',
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          Text('ক্যামেরা অথবা গ্যালারি', style: TextStyle(fontSize: 14, color: Colors.grey)),
+                        ],
+                      )
+                    : Stack(fit: StackFit.expand, children: [
+                        Image.memory(photoBytes!, fit: BoxFit.cover),
+                        Positioned(
+                          right: 8, top: 8,
+                          child: Row(children: [
+                            FloatingActionButton.small(
+                              heroTag: 'changePhoto',
+                              backgroundColor: kPrimary,
+                              onPressed: sending ? null : showPickSheet,
+                              child: const Icon(Icons.edit, color: Colors.white),
+                            ),
+                            const SizedBox(width: 8),
+                            FloatingActionButton.small(
+                              heroTag: 'removePhoto',
+                              backgroundColor: Colors.red,
+                              onPressed: sending ? null : () => setState(() => photoBytes = null),
+                              child: const Icon(Icons.delete, color: Colors.white),
+                            ),
+                          ]),
+                        ),
+                      ]),
               ),
             ),
             const SizedBox(height: 18),
@@ -869,12 +984,14 @@ class _PrescriptionScreenState extends State<PrescriptionScreen> {
             BigField(controller: address, label: 'ঠিকানা *', icon: Icons.home, lines: 2),
             const SizedBox(height: 22),
             ElevatedButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                final ok = await BackendService.submitPrescription(name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim());
-                if (mounted) showDone(context, 'প্রেসক্রিপশন পৌঁছেছে। যাচাই করে দাম জানিয়ে কল করব।${ok ? '' : kOfflineNote}');
-              },
-              child: const Text('পাঠান'),
+              onPressed: sending ? null : submit,
+              child: sending
+                  ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3)),
+                      SizedBox(width: 12),
+                      Text('পাঠানো হচ্ছে...'),
+                    ])
+                  : const Text('পাঠান'),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(

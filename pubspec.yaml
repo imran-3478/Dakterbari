@@ -13,7 +13,7 @@ dependencies:
   url_launcher: ^6.3.0
   http: ^1.2.0
   # Phase 2 (prescription photo upload) — pinned, do not upgrade blindly:
-  # image_picker: 1.0.8
+  image_picker: 1.0.8
 
 dev_dependencies:
   flutter_test:
