@@ -27,6 +27,21 @@ jobs:
           cp /tmp/pubspec.yaml.bak pubspec.yaml
           # INTERNET permission (release manifest lacks it by default)
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+          # url_launcher package visibility (Android 11+): tel/https/whatsapp queries
+          python3 - <<'PYEOF'
+          p='android/app/src/main/AndroidManifest.xml'
+          s=open(p).read()
+          q='''    <queries>
+              <intent><action android:name="android.intent.action.DIAL" /><data android:scheme="tel" /></intent>
+              <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+              <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="whatsapp" /></intent>
+          </queries>
+          '''
+          if '<queries>' not in s:
+              s=s.replace('    <application', q+'    <application',1)
+              open(p,'w').write(s)
+          print('queries injected')
+          PYEOF
           # App label
           sed -i 's/android:label="daktarbari"/android:label="ডাক্তারবাড়ী"/' android/app/src/main/AndroidManifest.xml || true
           # Real client logo as launcher icon (all densities)

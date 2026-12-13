@@ -67,15 +67,27 @@ class DaktarbariApp extends StatelessWidget {
 }
 
 // ---------- Helpers ----------
-Future<void> callPhone() async {
-  final uri = Uri.parse('tel:$kMobile');
-  if (await canLaunchUrl(uri)) launchUrl(uri);
+Future<void> _launch(BuildContext context, Uri uri, String failMsg) async {
+  var ok = false;
+  try {
+    ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    ok = false;
+  }
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(failMsg, style: const TextStyle(fontSize: 17))),
+    );
+  }
 }
 
-Future<void> openWhatsApp([String? text]) async {
+Future<void> callPhone(BuildContext context) =>
+    _launch(context, Uri.parse('tel:$kMobile'), 'কল করা যায়নি। সরাসরি কল করুন: $kMobile');
+
+Future<void> openWhatsApp(BuildContext context, [String? text]) {
   final msg = text == null ? '' : '?text=${Uri.encodeComponent(text)}';
-  final uri = Uri.parse('https://wa.me/8801721604349$msg');
-  if (await canLaunchUrl(uri)) launchUrl(uri, mode: LaunchMode.externalApplication);
+  return _launch(context, Uri.parse('https://wa.me/8801721604349$msg'),
+      'WhatsApp খোলা যায়নি। নম্বর: $kWhatsApp');
 }
 
 void showDone(BuildContext context, String msg) {
@@ -420,8 +432,8 @@ class HomeScreen extends StatelessWidget {
           ]),
         ]),
         actions: [
-          IconButton(onPressed: callPhone, icon: const Icon(Icons.call, color: kPrimary, size: 28)),
-          IconButton(onPressed: () => openWhatsApp('আসসালামু আলাইকুম, ডাক্তারবাড়ী থেকে সেবা নিতে চাই।'), icon: const Icon(Icons.chat, color: Color(0xFF25D366), size: 28)),
+          IconButton(onPressed: () => callPhone(context), icon: const Icon(Icons.call, color: kPrimary, size: 28)),
+          IconButton(onPressed: () => openWhatsApp(context, 'আসসালামু আলাইকুম, ডাক্তারবাড়ী থেকে সেবা নিতে চাই।'), icon: const Icon(Icons.chat, color: Color(0xFF25D366), size: 28)),
         ],
       ),
       body: ListView(
@@ -534,12 +546,12 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Row(children: [
-            Expanded(child: ElevatedButton.icon(onPressed: callPhone, icon: const Icon(Icons.call, size: 26), label: const Text('কল করুন'))),
+            Expanded(child: ElevatedButton.icon(onPressed: () => callPhone(context), icon: const Icon(Icons.call, size: 26), label: const Text('কল করুন'))),
             const SizedBox(width: 12),
             Expanded(child: ElevatedButton.icon(
-              onPressed: () => openWhatsApp('আসসালামু আলাইকুম, ডাক্তারবাড়ী থেকে সেবা নিতে চাই।'),
+              onPressed: () => openWhatsApp(context, 'আসসালামু আলাইকুম, ডাক্তারবাড়ী থেকে সেবা নিতে চাই।'),
               icon: const Icon(Icons.chat, size: 26),
-              label: const Text('WhatsApp'),
+              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('WhatsApp', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 17))),
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
             )),
           ]),
@@ -995,7 +1007,7 @@ class _PrescriptionScreenState extends State<PrescriptionScreen> {
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: () => openWhatsApp('আসসালামু আলাইকুম, প্রেসক্রিপশনের ছবি পাঠাতে চাই।'),
+              onPressed: () => openWhatsApp(context, 'আসসালামু আলাইকুম, প্রেসক্রিপশনের ছবি পাঠাতে চাই।'),
               icon: const Icon(Icons.chat),
               label: const Text('WhatsApp-এ ছবি পাঠান', style: TextStyle(fontSize: 18)),
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
@@ -1142,7 +1154,7 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: callPhone,
+              onPressed: () => callPhone(context),
               icon: const Icon(Icons.call),
               label: const Text('সরাসরি কল করুন: $kMobile', style: TextStyle(fontSize: 18)),
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
@@ -1173,16 +1185,16 @@ class AmbulanceScreen extends StatelessWidget {
             const Text('এখনই কল করুন — আমরা দ্রুত পৌঁছানোর চেষ্টা করব।', textAlign: TextAlign.center, style: TextStyle(fontSize: 18)),
             const SizedBox(height: 30),
             ElevatedButton.icon(
-              onPressed: callPhone,
+              onPressed: () => callPhone(context),
               icon: const Icon(Icons.call, size: 30),
               label: const Text('কল করুন: $kMobile'),
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFC62828), minimumSize: const Size.fromHeight(70)),
             ),
             const SizedBox(height: 14),
             ElevatedButton.icon(
-              onPressed: () => openWhatsApp('জরুরি এম্বুলেন্স দরকার।'),
+              onPressed: () => openWhatsApp(context, 'জরুরি এম্বুলেন্স দরকার।'),
               icon: const Icon(Icons.chat, size: 28),
-              label: const Text('WhatsApp করুন'),
+              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('WhatsApp করুন', maxLines: 1, softWrap: false)),
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
             ),
           ],
@@ -1246,12 +1258,12 @@ class ContactScreen extends StatelessWidget {
           const Card(child: ListTile(leading: Icon(Icons.phone, color: kPrimary, size: 32), title: Text('মোবাইল', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), subtitle: Text(kMobile, style: TextStyle(fontSize: 17)))),
           const Card(child: ListTile(leading: Icon(Icons.chat, color: Color(0xFF25D366), size: 32), title: Text('WhatsApp', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), subtitle: Text(kWhatsApp, style: TextStyle(fontSize: 17)))),
           const SizedBox(height: 22),
-          ElevatedButton.icon(onPressed: callPhone, icon: const Icon(Icons.call, size: 28), label: const Text('কল করুন')),
+          ElevatedButton.icon(onPressed: () => callPhone(context), icon: const Icon(Icons.call, size: 28), label: const Text('কল করুন')),
           const SizedBox(height: 12),
           ElevatedButton.icon(
-            onPressed: () => openWhatsApp('আসসালামু আলাইকুম, ডাক্তারবাড়ী থেকে সেবা নিতে চাই।'),
+            onPressed: () => openWhatsApp(context, 'আসসালামু আলাইকুম, ডাক্তারবাড়ী থেকে সেবা নিতে চাই।'),
             icon: const Icon(Icons.chat, size: 28),
-            label: const Text('WhatsApp করুন'),
+            label: const FittedBox(fit: BoxFit.scaleDown, child: Text('WhatsApp করুন', maxLines: 1, softWrap: false)),
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
           ),
         ],
