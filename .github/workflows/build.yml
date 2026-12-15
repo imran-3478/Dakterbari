@@ -43,7 +43,7 @@ jobs:
           print('queries injected')
           PYEOF
           # App label
-          sed -i 's/android:label="daktarbari"/android:label="ডাক্তারবাড়ী"/' android/app/src/main/AndroidManifest.xml || true
+          sed -i 's/android:label="daktarbari"/android:label="Daktarbari"/' android/app/src/main/AndroidManifest.xml || true
           # Real client logo as launcher icon (all densities)
           pip install --quiet pillow
           python3 - <<'PY'

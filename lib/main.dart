@@ -90,6 +90,16 @@ Future<void> openWhatsApp(BuildContext context, [String? text]) {
       'WhatsApp খোলা যায়নি। নম্বর: $kWhatsApp');
 }
 
+Future<void> callNumber(BuildContext context, String number) =>
+    _launch(context, Uri.parse('tel:$number'), 'কল করা যায়নি। সরাসরি কল করুন: $number');
+
+Future<void> whatsAppNumber(BuildContext context, String number, [String? text]) {
+  final intl = number.startsWith('0') ? '88$number' : number.replaceAll('+', '');
+  final msg = text == null ? '' : '?text=${Uri.encodeComponent(text)}';
+  return _launch(context, Uri.parse('https://wa.me/$intl$msg'),
+      'WhatsApp খোলা যায়নি। নম্বর: $number');
+}
+
 void showDone(BuildContext context, String msg) {
   showDialog(
     context: context,
@@ -270,6 +280,37 @@ class BackendService {
     return r == true;
   }
 
+  /// Medicine availability ads posted by the owner (medicine_ads table).
+  static Future<List<Map<String, String>>?> fetchMedicineAds() async {
+    try {
+      final res = await http
+          .get(Uri.parse('$kSupabaseUrl/rest/v1/medicine_ads?select=title,details&is_active=eq.true&order=created_at.desc&limit=20'), headers: _headers)
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) return null;
+      final rows = jsonDecode(res.body) as List;
+      return rows.map((r) => {
+            'title': (r['title'] ?? '').toString(),
+            'details': (r['details'] ?? '').toString(),
+          }).toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Owner posts an ad via PIN-checked RPC (post_medicine_ad).
+  static Future<bool> submitMedicineAd({required String pin, required String title, required String details}) async {
+    try {
+      final res = await http
+          .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/post_medicine_ad'),
+              headers: _headers,
+              body: jsonEncode({'p_pin': pin, 'p_title': title, 'p_details': details}))
+          .timeout(const Duration(seconds: 15));
+      return res.statusCode >= 200 && res.statusCode < 300 && res.body.trim() == 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Live medicine list; null/empty => caller falls back to sample data.
   static Future<List<Medicine>?> fetchMedicines() async {
     try {
@@ -294,6 +335,115 @@ class BackendService {
 }
 
 const kOfflineNote = '\n(ইন্টারনেটে পাঠানো যায়নি — অনুরোধটি ফোনে সেভ আছে। জরুরি হলে কল করুন: 01721604349)';
+
+
+// ---------- Doctors / service people (real data from client, 2026-12-15) ----------
+class DoctorInfo {
+  final String name;
+  final List<String> lines;
+  final String mobile;
+  final String? photo;
+  const DoctorInfo(this.name, this.lines, this.mobile, {this.photo});
+}
+
+const kHomeoDoctors = <DoctorInfo>[
+  DoctorInfo('ডাঃ সিমলা আক্তার', ['ডিএইচএমএস (ঢাকা)', 'BHB Reg. No: 42523'], '01746347900'),
+  DoctorInfo('ডাঃ মোঃ আব্দুল খালেক', ['ডিএইচএমএস (ঢাকা)', 'BHB Reg. No: 25814'], '01728021060'),
+];
+
+const kDentalDoctors = <DoctorInfo>[
+  DoctorInfo('ডেন্টিস্ট খন্দকার রকিবুল ইসলাম',
+      ['বি এস সি ইন ডেন্টিস্ট্রি (ঢাকা বিশ্ববিদ্যালয়)', 'এফ টি (ঢাকা)'], '01731753013', photo: 'assets/doctor_dental.jpg'),
+];
+
+const kHomeServiceDoctors = <DoctorInfo>[
+  DoctorInfo('ডাঃ সুমি আক্তার', [
+    'ডিএমএফ (ঢাকা), সিএমইউ (আল্ট্রা)',
+    'এফ.টি-শেখ হাসিনা মেডিকেল কলেজ, টাঙ্গাইল',
+    'মা ও শিশু রোগে স্পেশাল ট্রেনিংপ্রাপ্ত',
+    'উপ-সহকারী কমিউনিটি মেডিকেল অফিসার, ডাক্তারবাড়ী হোম সার্ভিস',
+    'বিএমডিসি রেজি: নং- ১৭৬৮৬',
+  ], '01756841603'),
+];
+
+const kLabDoctors = <DoctorInfo>[
+  DoctorInfo('Md. Sazib Mian', [
+    'MSc in Biochemistry & Molecular Biology',
+    'Hajee Mohammad Danesh Science and Technology University, Dinajpur',
+    'BSc (Hons) in Biochemistry, Primeasia University, Dhaka',
+    'Diploma in Medical Technology (Laboratory Medicine)',
+    'State Medical Faculty of Bangladesh',
+    'অভিজ্ঞতা: Biochemist, Anwer Khan Modern Medical College Hospital; Molecular Biologist, Prescription Point Ltd.; Lab In-Charge, Daskhinkhan Paribaric Hospital',
+    'Gmail: bioinfo.sazib@gmail.com',
+  ], '01776706321'),
+];
+
+const kPharmacyPerson = DoctorInfo(
+    'খন্দকার শহীদুল ইসলাম বকুল', ['E-Pharmacy / মেডিসিন সাপ্লাই / ফ্রী পরামর্শ'], '01721604349',
+    photo: 'assets/bokul.jpg');
+
+class DoctorCard extends StatelessWidget {
+  final DoctorInfo doctor;
+  const DoctorCard({super.key, required this.doctor});
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              CircleAvatar(
+                radius: 34,
+                backgroundColor: const Color(0xFFE6F4F3),
+                backgroundImage: doctor.photo == null ? null : AssetImage(doctor.photo!),
+                child: doctor.photo == null
+                    ? const Icon(Icons.person, size: 38, color: kPrimary)
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(doctor.name,
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            ...doctor.lines.map((l) => Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text(l, style: const TextStyle(fontSize: 15.5, height: 1.3)),
+                )),
+            const SizedBox(height: 6),
+            Text('মোবাইল: ${doctor.mobile}',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kPrimary)),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => callNumber(context, doctor.mobile),
+                  icon: const Icon(Icons.call),
+                  label: const Text('কল করুন'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => whatsAppNumber(context, doctor.mobile,
+                      'আসসালামু আলাইকুম, ডাক্তারবাড়ী অ্যাপ থেকে সেবা নিতে চাই।'),
+                  icon: const Icon(Icons.chat),
+                  label: const Text('WhatsApp'),
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
+                ),
+              ),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 // ---------- Splash ----------
 class SplashScreen extends StatefulWidget {
@@ -403,13 +553,13 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final services = <ServiceItem>[
       ServiceItem('মেডিসিন সাপ্লাই', 'E-Pharmacy', Icons.medication, kPrimary, () => const MedicineScreen()),
-      ServiceItem('দাঁতের ডাক্তার', 'সিরিয়াল বুকিং', Icons.medical_services, kSecondary, () => const RequestFormScreen(type: 'দাঁতের ডাক্তার', serviceType: 'dental', hint: 'দাঁতের সমস্যা লিখুন (যেমন: দাঁত ব্যথা)')),
+      ServiceItem('দাঁতের ডাক্তার', 'সিরিয়াল বুকিং', Icons.medical_services, kSecondary, () => const RequestFormScreen(type: 'দাঁতের ডাক্তার', serviceType: 'dental', hint: 'দাঁতের সমস্যা লিখুন (যেমন: দাঁত ব্যথা)', doctors: kDentalDoctors)),
       ServiceItem('ডাক্তার অ্যাপয়েন্টমেন্ট', 'সিরিয়াল নিন', Icons.calendar_month, const Color(0xFF2E7D32), () => const AppointmentScreen()),
-      ServiceItem('হোমিও ডাক্তার', 'পরামর্শ ও সিরিয়াল', Icons.spa, const Color(0xFF6A8E3F), () => const RequestFormScreen(type: 'হোমিও ডাক্তার', serviceType: 'homeo', hint: 'আপনার সমস্যা লিখুন')),
-      ServiceItem('পরীক্ষা-নিরীক্ষা', 'ল্যাব টেস্ট বুকিং', Icons.biotech, const Color(0xFF7B4FA6), () => const RequestFormScreen(type: 'পরীক্ষা-নিরীক্ষা', serviceType: 'lab_test', hint: 'কোন পরীক্ষা করাতে চান লিখুন (যেমন: রক্ত পরীক্ষা)')),
-      ServiceItem('হোম সার্ভিস', 'বাসায় নার্সিং', Icons.home, const Color(0xFFC26A1B), () => const RequestFormScreen(type: 'হোম সার্ভিস', serviceType: 'home_service', hint: 'কী সেবা লাগবে লিখুন (যেমন: ইনজেকশন, ড্রেসিং)')),
+      ServiceItem('হোমিও ডাক্তার', 'পরামর্শ ও সিরিয়াল', Icons.spa, const Color(0xFF6A8E3F), () => const RequestFormScreen(type: 'হোমিও ডাক্তার', serviceType: 'homeo', hint: 'আপনার সমস্যা লিখুন', doctors: kHomeoDoctors)),
+      ServiceItem('পরীক্ষা-নিরীক্ষা', 'ল্যাব টেস্ট বুকিং', Icons.biotech, const Color(0xFF7B4FA6), () => const LabScreen()),
+      ServiceItem('হোম সার্ভিস', 'বাসায় নার্সিং', Icons.home, const Color(0xFFC26A1B), () => const RequestFormScreen(type: 'হোম সার্ভিস', serviceType: 'home_service', hint: 'কী সেবা লাগবে লিখুন (যেমন: ইনজেকশন, ড্রেসিং)', doctors: kHomeServiceDoctors)),
       ServiceItem('এম্বুলেন্স', 'জরুরি সেবা', Icons.emergency, const Color(0xFFC62828), () => const AmbulanceScreen()),
-      ServiceItem('ফ্রী পরামর্শ', 'স্বাস্থ্য পরামর্শ', Icons.support_agent, const Color(0xFF00838F), () => const RequestFormScreen(type: 'ফ্রী পরামর্শ', serviceType: 'free_advice', hint: 'আপনার প্রশ্ন / সমস্যা লিখুন')),
+      ServiceItem('ফ্রী পরামর্শ', 'স্বাস্থ্য পরামর্শ', Icons.support_agent, const Color(0xFF00838F), () => const RequestFormScreen(type: 'ফ্রী পরামর্শ', serviceType: 'free_advice', hint: 'আপনার প্রশ্ন / সমস্যা লিখুন', doctors: [kPharmacyPerson])),
     ];
     const categories = ['সব ওষুধ', 'জ্বর-ব্যথা', 'গ্যাস্ট্রিক', 'অ্যালার্জি', 'অ্যান্টিবায়োটিক', 'ভিটামিন', 'সিরাপ'];
 
@@ -424,7 +574,7 @@ class HomeScreen extends StatelessWidget {
           LogoMark(size: 42),
           SizedBox(width: 10),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Daktarbari', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: kPrimary)),
+            Text('Daktarbari - ডাক্তারবাড়ী', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: kPrimary)),
             Row(children: [
               Icon(Icons.location_on, size: 14, color: Colors.grey),
               Text(' সখিপুর, টাঙ্গাইল', style: TextStyle(fontSize: 13, color: Colors.grey)),
@@ -670,6 +820,7 @@ class _MedicineScreenState extends State<MedicineScreen> {
   String query = '';
   Map<Medicine, int> get cart => CartStore.items;
   List<Medicine> medicines = kMedicines;
+  List<Map<String, String>> ads = [];
 
   @override
   void initState() {
@@ -677,6 +828,57 @@ class _MedicineScreenState extends State<MedicineScreen> {
     BackendService.fetchMedicines().then((live) {
       if (live != null && mounted) setState(() => medicines = live);
     });
+    _loadAds();
+  }
+
+  void _loadAds() {
+    BackendService.fetchMedicineAds().then((live) {
+      if (live != null && mounted) setState(() => ads = live);
+    });
+  }
+
+  Future<void> _postAdDialog() async {
+    final pin = TextEditingController();
+    final title = TextEditingController();
+    final details = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('মেডিসিন অ্যাড দিন (মালিকের জন্য)', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'গোপন PIN *')),
+            const SizedBox(height: 12),
+            TextField(controller: title,
+                decoration: const InputDecoration(labelText: 'শিরোনাম * (যেমন: Napa Extra পাওয়া যাচ্ছে)')),
+            const SizedBox(height: 12),
+            TextField(controller: details, maxLines: 3,
+                decoration: const InputDecoration(labelText: 'বিবরণ (দাম / অফার / স্টক)')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('অ্যাড প্রকাশ করুন')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    if (pin.text.trim().isEmpty || title.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PIN ও শিরোনাম অবশ্যই দিতে হবে।', style: TextStyle(fontSize: 16))));
+      return;
+    }
+    final done = await BackendService.submitMedicineAd(
+        pin: pin.text.trim(), title: title.text.trim(), details: details.text.trim());
+    if (!mounted) return;
+    if (done) {
+      _loadAds();
+      showDone(context, 'আপনার অ্যাড প্রকাশিত হয়েছে। সবাই এখন মেডিসিন সাপ্লাই পেজে দেখতে পাবেন।');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('অ্যাড প্রকাশ করা যায়নি — PIN ভুল হতে পারে, বা ইন্টারনেট নেই।', style: TextStyle(fontSize: 16))));
+    }
   }
 
   int get cartCount => CartStore.count;
@@ -701,6 +903,54 @@ class _MedicineScreenState extends State<MedicineScreen> {
                 prefixIcon: Icon(Icons.search, size: 28),
               ),
             ),
+          ),
+          // Owner availability ads: "eta pawa jacche, ota pawa jacche"
+          if (ads.isNotEmpty)
+            SizedBox(
+              height: 118,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                itemCount: ads.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, i) => Container(
+                  width: 280,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [kPrimary, kSecondary]),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Row(children: [
+                      Icon(Icons.campaign, color: Colors.white, size: 22),
+                      SizedBox(width: 6),
+                      Text('পাওয়া যাচ্ছে', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold)),
+                    ]),
+                    const SizedBox(height: 4),
+                    Text(ads[i]['title']!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+                    if ((ads[i]['details'] ?? '').isNotEmpty)
+                      Text(ads[i]['details']!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                  ]),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+            child: Row(children: [
+              const CircleAvatar(radius: 26, backgroundImage: AssetImage('assets/bokul.jpg')),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text('E-Pharmacy: খন্দকার শহীদুল ইসলাম বকুল\n01721604349',
+                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: kPrimary)),
+              ),
+              OutlinedButton.icon(
+                onPressed: _postAdDialog,
+                icon: const Icon(Icons.campaign, size: 20),
+                label: const Text('অ্যাড দিন', style: TextStyle(fontSize: 15)),
+              ),
+            ]),
           ),
           Expanded(
             child: GridView.builder(
@@ -1108,12 +1358,124 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
   }
 }
 
+// ---------- Lab tests: real price list from client (2026-12-15) ----------
+const kLabTests = <String, List<List<String>>>{
+  '১. Hematology (হেমাটোলজি)': [['CBC (Cell Counter)/Hemogram', '৪০০'], ['Blood Film', '৭০০'], ['Blood Group & Rh Factor', '২০০'], ['Bone Marrow Examination', '২৫০০'], ['BT, CT', '৪০০'], ['Prothrombin Time', '১০০০'], ['APTT', '১০০০'], ['D. Dimer', '১৫০০']],
+  '২. Sugar Profile': [['Random/Fasting', '১৫০'], ['2 Hr ABF/Lunch/Dinner', '১৫০'], ['2 Hr after 75 gm glucose drink', '১৫০'], ['HbA1c', '১০০০'], ['G.T.T', '৪৫০']],
+  '৩. Kidney Profile': [['Urea/BUN/Creatinine/Uric Acid', '৫০০'], ['CCR', '১০০০'], ['GFR', '১২০০'], ['eGFR', '১১০০'], ['Total Protein A/C ratio', '১০০০']],
+  '৪. Electrolytes – Minerals': [['Na+, K+, Cl−', '৯০০'], ['TCO2', '৪০০'], ['Calcium', '৪০০'], ['PO4', '৬০০'], ['Iron', '১২০০']],
+  '৫. Lipid Profile': [['Cholesterol/HDL/LDL/TG/VLDL', '৪০০']],
+  '৬. Liver Function': [['SGPT (ALT)/SGOT (AST)', '৫০০'], ['Gamma GT', '১১০০'], ['Alkaline Phosphatase', '৪০০'], ['Bilirubin Total', '৫০০'], ['Bilirubin Direct/Indirect', '৫০০'], ['LDH', '১০০০']],
+  '৭. Cardiac Enzymes': [['CK-MB/CPK/Troponin-I', '১৫০০'], ['Homocysteine', '২৫০০'], ['BNP', '৩১০০']],
+  '৮. Other Enzymes': [['Amylase', '১৫০০'], ['Lipase', '১৫০০'], ['Aldolase', '১৫০০'], ['Pancreatic Amylase', '১৫০০']],
+  '৯. Tumour Marker': [['AFP/CEA/PSA/β-hCG/CEA', '১৫০০'], ['CA-125/CA 15.3/CA 19.9', '১৫০০'], ['Ferritin Level/Free PSA', '১৫০০']],
+  '১০. Serology': [['ASO Titre', '৫০০'], ['CRP', '৮০০'], ['VDRL Test', '৭০০'], ['TPHA', '৭০০'], ['Widal Test', '৫০০'], ['Triple Antigen', '১৫০০'], ['RA/RF Test', '৬০০'], ['CFT For Filaria', '১২০০'], ['Rose-Waaler Test', '৬০০'], ['Coomb\'s Test', '১০০০'], ['ICT Filaria/ICT Malaria', '১২০০'], ['CFT For Kala Azar/ICT Kala Azar', '১২০০'], ['Rh. Anti Body Titre', '১০০০']],
+  '১১. Microbiology': [['Blood C/S', '১৫০০'], ['Urine C/S', '১০০০'], ['Pus C/S', '১০০০'], ['HVS C/S', '১০০০'], ['Throat Swab C/S', '১০০০'], ['Sputum C/S', '১০০০'], ['Skin Scraping C/S', '১০০০']],
+  '১২. Drug Abuse': [['Opiates/Morphin', '১৫০০'], ['Cakbamazepine', '১৫০০'], ['Cannabinoids/Cocaine', '১৫০০'], ['Valproic Acid/Alcohol', '১৫০০'], ['Lithium/Digoxim Level/Tacrolimus', '১৫০০']],
+  '১৩. 3D CT-Scan': [['Brain/Head', '৪০০০'], ['Orbit/PNS/Neck/Nasopharynx', '৬০০০'], ['Chest/Thorax/HBS/Pancreas', '৬০০০'], ['Kidneys/Upper/Lower Abdomen', '৬০০০'], ['Whole Abdomen/KUB', '১২০০০'], ['Cervical/Dorsal/Lumber Spain', '৬০০০'], ['Knee Joint/Ankle Joint/Foot', '৬০০০'], ['Urogram', '১৪০০০']],
+  '১৪. Special Procedure': [['Endoscopy Upper GI Tract', '১৮০০'], ['Spirometry/Lung Function Test', '১০০০']],
+  '১৫. Digital X-Ray': [['Chest P/A', '৫০০'], ['KUB', '৮০০'], ['PNS', '৫০০'], ['Cervical/Dorsal/Lumber Spain', '১০০০']],
+  '১৬. Contrast X-Ray': [['IVU/IVP', '২৫০০'], ['M.C.U', '৩০০০'], ['R.C.U', '৩০০০'], ['Ba. Swallow of Esophagus', '২৫০০'], ['Ba. Meal Stomach & Duodenum', '২৫০০'], ['Ba. Enema Colon Double Contrast', '৩২০০'], ['Fistulogram', '২৫০০'], ['Sonogram/Sialogram', '২৫০০']],
+  '১৭. Colonoscopy': [['Short Colonoscopy', '৪০০০'], ['Full Colonoscopy', '৭০০০']],
+  '১৮. Mycobacteria & TB Complex': [['Mantoux Test (MT)', '৫০০'], ['Anti-TB IgM, IgA, IgE', '১৫০০'], ['ICT TB', '১৫০০'], ['ADA', '১৫০০']],
+  '১৯. Hormone': [['T3/T4/TSH', '১২০০'], ['Free T3/Free T4', '১২০০'], ['LH/FSH', '১২০০'], ['Anti-Thyroid Anti Body', '১২০০'], ['25 OH Vitamin D', '৪০০০'], ['Estrogen/Progesterone/Prolactin', '১২০০'], ['Testosterone/Free Testosterone', '১২০০'], ['Growth Hormone', '১২০০'], ['PTH', '১২০০'], ['Vitamin B-12', '১৫০০'], ['Anti CCP', '২৫০০'], ['ACTH', '১০০০'], ['TIBC', '১২০০'], ['Cortisol (AM/PM)', '১৫০০']],
+  '২০. Hepatitis Panel': [['HBsAg (Elisa)', '১০০০'], ['HBsAg (Confirm)', '১০০০'], ['Anti HAV IgM/Anti HBsAg/Anti HEV', '১২০০'], ['Anti HCV/Anti HBe', '১২০০'], ['HBV DNA (PCR)', '৮০০০'], ['HPV DNA (PCR)', '৮০০০'], ['HCV RNA (PCR)', '১০০০০'], ['HCV (Genotyping)', '১০০০০'], ['HLAB 27 (PCR)', '৪০০০']],
+  '২১. Immunology': [['IgG/IgM/IRA/IgE', '১২০০'], ['ANA/ANF', '১৫০০'], ['Dengue NS1 Ag', '৮০০'], ['Dengue Ab (ICT)', '১০০০'], ['Anti-H Pylori IgG', '১৫০০'], ['H. Pylori Breath Test', '১০০০'], ['Anti-ds DNA', '১৬০০'], ['Anti HIV (1+2)', '১৫০০']],
+  '২২. TORCH Panel': [['HSV 1 IgG', '২০০০'], ['HSV 2 IgG, IgM', '২০০০'], ['Anti CMV IgG, IgM', '২০০০'], ['Anti Rubella IgG, IgM', '২০০০'], ['Anti Toxoplasma IgG, IgM', '২০০০']],
+  '২৩. Special Test': [['Semen Analysis', '১৫০০'], ['CSF Study', '৮০০–৩৫০০'], ['Ascitic Fluid Study', '৮০০–৩৫০০'], ['Pap\'s Smear Test', '১৫০০'], ['Hb% Electrophoresis', '২০০০'], ['FNAC', '১৫০০']],
+  '২৪. Urine Exam': [['Urine R/E', '২০০'], ['Urine C/S', '১০০০'], ['Urine for ACR', '১২০০'], ['Urine for Pregnancy Test', '৩০০'], ['Urine for Total Protein', '৪০০'], ['24 Hr. Urine for Albumin/Calcium/VMA', '১০০০']],
+  '২৫. Stool Exam': [['R/E, OBT', '২০০/২৫০'], ['C/S', '১০০০'], ['R/S', '২০০']],
+  '২৬. Cardiac Imaging': [['ECG 12 Lead', '৫০০'], ['Echocardiogram 2D & M Mode', '১৫০০'], ['Doppler Echo & Colour Flow Imaging', '৩০০০'], ['ETT', '৩০০০'], ['Holter ECG 24 Hr', '৩০০০'], ['Ambulatory BP Monitoring 24 Hr', '৩০০০']],
+  '২৭. Ultrasound Imaging': [['Colour Ultrasound of Whole Abdomen', '১২০০'], ['Colour Ultrasound of Upper Abdomen', '১০০০'], ['Colour Ultrasound of HBS', '১২০০'], ['Colour Ultrasound of KUB', '১২০০'], ['Colour Ultrasound of Pregnancy Profile', '১০০০'], ['4D Ultrasound of Breasts', '২০০০'], ['4D Ultrasound of Scrotum/Testes', '২০০০'], ['4D Ultrasound of Thyroid Gland', '২০০০'], ['4D Ultrasound of Anomaly Scan', '২০০০'], ['4D Ultrasound of Biophysical Profile', '২৫০০'], ['4D Ultrasound of Whole Abdomen', '১৫০০'], ['4D Ultrasound of Pregnancy', '১৫০০'], ['4D Ultrasound with Colour Doppler', '৩০০০']],
+  '২৮. MRI': [['MRI of Brain/Head', '৮০০০'], ['MRA/MRS/MRV of Brain', '৮০০০'], ['MRI of Upper/Lower Abdomen', '৮০০০'], ['MRI of Whole Abdomen', '১৬০০০'], ['MRI of Knee Joint/Ankle Joint', '৮০০০'], ['MRCP', '৮০০০'], ['MRI of PNS/Orbit/Neck', '৮০০০']],
+  '২৯. অন্যান্য': [['USG – TVS', '১৮০০'], ['USG – SIS', '৪৫০০']],
+};
+
+class LabScreen extends StatefulWidget {
+  const LabScreen({super.key});
+  @override
+  State<LabScreen> createState() => _LabScreenState();
+}
+
+class _LabScreenState extends State<LabScreen> {
+  String query = '';
+
+  void _book(String test, String price) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RequestFormScreen(
+          type: 'পরীক্ষা-নিরীক্ষা',
+          serviceType: 'lab_test',
+          hint: 'আর কিছু জানাতে চাইলে লিখুন',
+          doctors: kLabDoctors,
+          initialDetails: 'পরীক্ষা: $test (মূল্য ৳$price)',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = query.toLowerCase();
+    return Scaffold(
+      appBar: AppBar(title: const Text('পরীক্ষা-নিরীক্ষা')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          ...kLabDoctors.map((d) => DoctorCard(doctor: d)),
+          const SizedBox(height: 6),
+          const Text('পরীক্ষার তালিকা ও মূল্য', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+          const Text('পরীক্ষায় ট্যাপ করলেই বুকিংয়ের অনুরোধ পাঠাতে পারবেন',
+              style: TextStyle(fontSize: 15, color: Colors.grey)),
+          const SizedBox(height: 12),
+          TextField(
+            onChanged: (v) => setState(() => query = v),
+            style: const TextStyle(fontSize: 18),
+            decoration: const InputDecoration(
+              hintText: 'পরীক্ষা খুঁজুন... (যেমন: CBC, ECG)',
+              prefixIcon: Icon(Icons.search, size: 28),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final entry in kLabTests.entries)
+            if (entry.value.any((t) => t[0].toLowerCase().contains(q)))
+              ExpansionTile(
+                initiallyExpanded: q.isNotEmpty,
+                title: Text(entry.key,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kPrimary)),
+                children: [
+                  for (final t in entry.value)
+                    if (t[0].toLowerCase().contains(q))
+                      ListTile(
+                        title: Text(t[0], style: const TextStyle(fontSize: 16.5)),
+                        trailing: Text('৳${t[1]}',
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: kPrimary)),
+                        onTap: () => _book(t[0], t[1]),
+                      ),
+                ],
+              ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: () => _book('অন্য পরীক্ষা', 'আলোচনা সাপেক্ষে'),
+            icon: const Icon(Icons.biotech),
+            label: const Text('তালিকায় নেই এমন পরীক্ষা বুক করুন', style: TextStyle(fontSize: 17)),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // ---------- Generic request form (Dental / Homeo / Test / Home / Free advice) ----------
 class RequestFormScreen extends StatefulWidget {
   final String type;
   final String serviceType;
   final String hint;
-  const RequestFormScreen({super.key, required this.type, required this.serviceType, required this.hint});
+  final List<DoctorInfo> doctors;
+  final String? initialDetails;
+  const RequestFormScreen({super.key, required this.type, required this.serviceType, required this.hint, this.doctors = const [], this.initialDetails});
   @override
   State<RequestFormScreen> createState() => _RequestFormScreenState();
 }
@@ -1122,7 +1484,7 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
   final formKey = GlobalKey<FormState>();
   final name = TextEditingController();
   final phone = TextEditingController();
-  final details = TextEditingController();
+  late final details = TextEditingController(text: widget.initialDetails ?? '');
 
   @override
   Widget build(BuildContext context) {
@@ -1133,6 +1495,12 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            ...widget.doctors.map((d) => DoctorCard(doctor: d)),
+            if (widget.doctors.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              const Text('সিরিয়াল / অনুরোধ পাঠান', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+            ],
             BigField(controller: name, label: 'আপনার নাম *', icon: Icons.person),
             const SizedBox(height: 14),
             BigField(controller: phone, label: 'মোবাইল নম্বর *', icon: Icons.phone, keyboard: TextInputType.phone),

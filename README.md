@@ -71,3 +71,5 @@ The CI APK is **debug-signed** (fine for testing/installing directly; Play Store
 - Medicine list fetched live from `medicines` table, falls back to sample data when empty/offline.
 - Seed sample medicines once: run `supabase/seed.sql` in Supabase SQL Editor (not run automatically).
 - Guest (anon) insert RLS policies required on orders/order_items/prescriptions/appointments/service_requests.
+
+Note (2026-12-13): Imran decided repo stays PUBLIC — no problem. Do not re-raise.
