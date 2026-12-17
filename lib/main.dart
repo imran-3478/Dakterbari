@@ -933,8 +933,9 @@ class _MedicineScreenState extends State<MedicineScreen> {
       return;
     }
     String? imageUrl;
-    if (photoBytes != null) {
-      imageUrl = await BackendService.uploadAdImage(photoBytes);
+    final pickedBytes = photoBytes;
+    if (pickedBytes != null) {
+      imageUrl = await BackendService.uploadAdImage(pickedBytes);
       if (!mounted) return;
       if (imageUrl == null) {
         ScaffoldMessenger.of(context).showSnackBar(
