@@ -963,7 +963,19 @@ class _MedicineScreenState extends State<MedicineScreen> {
     }).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('মেডিসিন সাপ্লাই')),
-      body: Column(
+      bottomNavigationBar: cartCount == 0
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: ElevatedButton(
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CheckoutScreen(cart: Map.of(cart)))),
+                  child: Text('অর্ডার করুন ($cartCountটি) • মোট ৳$cartTotal'),
+                ),
+              ),
+            ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
           Padding(
             padding: const EdgeInsets.all(14),
@@ -1087,9 +1099,8 @@ class _MedicineScreenState extends State<MedicineScreen> {
               ]),
             ]),
           ),
-          Expanded(
-            child: list.isEmpty
-                ? Center(
+          list.isEmpty
+              ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
@@ -1101,7 +1112,9 @@ class _MedicineScreenState extends State<MedicineScreen> {
                       ),
                     ),
                   )
-                : GridView.builder(
+              : GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
               itemCount: list.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -1162,17 +1175,6 @@ class _MedicineScreenState extends State<MedicineScreen> {
                 );
               },
                   ),
-          ),
-          if (cartCount > 0)
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: ElevatedButton(
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CheckoutScreen(cart: Map.of(cart)))),
-                  child: Text('অর্ডার করুন ($cartCountটি) • মোট ৳$cartTotal'),
-                ),
-              ),
-            ),
         ],
       ),
     );
