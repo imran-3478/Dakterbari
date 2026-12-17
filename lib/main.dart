@@ -356,6 +356,9 @@ class BackendService {
             r['pack_size'] ?? '',
             (r['price_bdt'] as num?)?.round() ?? 0,
             id: r['id'] as String?,
+            category: ((r['category'] ?? '') as String).isNotEmpty
+                ? r['category'] as String
+                : guessMedicineCategory(r['name'] ?? '', r['generic'] ?? ''),
           )).toList();
     } catch (_) {
       return null;
@@ -394,6 +397,31 @@ const kDentalDoctors = <DoctorInfo>[
     '✳️ আল্ট্রাসনিক স্কেলারের মাধ্যমে ক্লিনিং/দাঁতের ময়লা পরিষ্কার করা হয়।',
     '✳️ বাচ্চাদের Pulpotomy & Pulpectomy করা হয়।',
   ], '01731753013', photo: 'assets/doctor_dental.jpg'),
+];
+
+const kHomeoServices = <String>[
+  '🩺 হোমিওপ্যাথিক চিকিৎসা সেবাসমূহ',
+  '১. কিডনি পাথর ও গলব্লাডারের পাথরের চিকিৎসা করা হয়।',
+  '২. টনসিল,পলিপাস ও পাইলস/অর্শের চিকিৎসা করা হয়।',
+  '৩. ব্লাড ক্যান্সার, ব্রেস্ট ক্যান্সার, জরায়ু ক্যান্সার, লিভার ক্যান্সার, স্কিন ক্যান্সার সহ সকল ক্যান্সারের চিকিৎসা করা হয়।',
+  '৪. পুরুষদের যৌন দুর্বলতার চিকিৎসা করা হয়।',
+  '৫. মহিলাদের সাদাস্রাব, অতিরিক্ত স্রাব ও বন্ধ্যাত্বের সুচিকিৎসা করা হয়।',
+  '৬.বাচ্চাদের সর্দি,কাশি,জ্বর, শ্বাসকষ্ট,ডায়রিয়া,পেটের অসুখ ও চর্ম রোগের চিকিৎসা করা হয়।',
+  '7. সকলের এজমা, হার্টের সমস্যা, গ্যাস্ট্রিক, পেটের গোলযোগ, ডায়রিয়া, কষা,ব্যথা, বাত ব্যথা ও চর্ম রোগের চিকিৎসা করা হয়।',
+];
+
+const kHomeServices = <String>[
+  '🏠 হোম সার্ভিস এর সেবাসমূহ:',
+  '১. হোম ভিজিট: রোগীর বাসায় গিয়ে সরাসরি রোগী দেখা ও প্রাথমিক স্বাস্থ্যসেবা প্রদান।',
+  '২. রিপোর্ট পর্যালোচনা: মেডিকেল রিপোর্ট দেখে প্রয়োজনীয় স্বাস্থ্য পরামর্শ ও সেবা প্রদান।',
+  '৩. বিশেষজ্ঞ চিকিৎসকের পরামর্শ: প্রয়োজনে ভিডিও কলের মাধ্যমে বিশেষজ্ঞ চিকিৎসকের পরামর্শের ব্যবস্থা।',
+  '৪. ইনজেকশন প্রদান: চিকিৎসকের পরামর্শ অনুযায়ী IV ও IM ইনজেকশন প্রদান।',
+  '৫. স্যালাইন প্রদান: প্রয়োজন অনুযায়ী বাসায় স্যালাইন (IV Fluid) প্রদান।',
+  '৬. প্রাথমিক স্বাস্থ্য পরীক্ষা: রক্তচাপ (BP) ও শরীরের তাপমাত্রা (জ্বর) পরিমাপ।',
+  '৭. হোম স্যাম্পল কালেকশন: বাসায় গিয়ে রক্তসহ প্রয়োজনীয় নমুনা সংগ্রহ।',
+  '৮. ডায়াবেটিস ও ব্লাড গ্রুপ পরীক্ষা: রক্তে গ্লুকোজ (সুগার) পরীক্ষা এবং রক্তের গ্রুপ নির্ণয়।',
+  '৯. নেবুলাইজেশন: শ্বাসকষ্টসহ প্রয়োজনীয় ক্ষেত্রে চিকিৎসকের পরামর্শ অনুযায়ী নেবুলাইজার সেবা।',
+  '১০. ক্যাথেটার সেবা: প্রয়োজন অনুযায়ী প্রশিক্ষিত স্বাস্থ্যকর্মীর মাধ্যমে ক্যাথেটার স্থাপন ও পরিবর্তন।',
 ];
 
 const kHomeServiceDoctors = <DoctorInfo>[
@@ -595,13 +623,12 @@ class HomeScreen extends StatelessWidget {
       ServiceItem('মেডিসিন সাপ্লাই', 'E-Pharmacy', Icons.medication, kPrimary, () => const MedicineScreen()),
       ServiceItem('দাঁতের ডাক্তার', 'সিরিয়াল বুকিং', Icons.medical_services, kSecondary, () => const RequestFormScreen(type: 'দাঁতের ডাক্তার', serviceType: 'dental', hint: 'দাঁতের সমস্যা লিখুন (যেমন: দাঁত ব্যথা)', doctors: kDentalDoctors)),
       ServiceItem('ডাক্তার অ্যাপয়েন্টমেন্ট', 'সিরিয়াল নিন', Icons.calendar_month, const Color(0xFF2E7D32), () => const AppointmentScreen()),
-      ServiceItem('হোমিও ডাক্তার', 'পরামর্শ ও সিরিয়াল', Icons.spa, const Color(0xFF6A8E3F), () => const RequestFormScreen(type: 'হোমিও ডাক্তার', serviceType: 'homeo', hint: 'আপনার সমস্যা লিখুন', doctors: kHomeoDoctors)),
+      ServiceItem('হোমিও ডাক্তার', 'পরামর্শ ও সিরিয়াল', Icons.spa, const Color(0xFF6A8E3F), () => const RequestFormScreen(type: 'হোমিও ডাক্তার', serviceType: 'homeo', hint: 'আপনার সমস্যা লিখুন', doctors: kHomeoDoctors, serviceList: kHomeoServices)),
       ServiceItem('পরীক্ষা-নিরীক্ষা', 'ল্যাব টেস্ট বুকিং', Icons.biotech, const Color(0xFF7B4FA6), () => const LabScreen()),
-      ServiceItem('হোম সার্ভিস', 'বাসায় নার্সিং', Icons.home, const Color(0xFFC26A1B), () => const RequestFormScreen(type: 'হোম সার্ভিস', serviceType: 'home_service', hint: 'কী সেবা লাগবে লিখুন (যেমন: ইনজেকশন, ড্রেসিং)', doctors: kHomeServiceDoctors)),
+      ServiceItem('হোম সার্ভিস', 'বাসায় নার্সিং', Icons.home, const Color(0xFFC26A1B), () => const RequestFormScreen(type: 'হোম সার্ভিস', serviceType: 'home_service', hint: 'কী সেবা লাগবে লিখুন (যেমন: ইনজেকশন, ড্রেসিং)', doctors: kHomeServiceDoctors, serviceList: kHomeServices)),
       ServiceItem('এম্বুলেন্স', 'জরুরি সেবা', Icons.emergency, const Color(0xFFC62828), () => const AmbulanceScreen()),
       ServiceItem('ফ্রী পরামর্শ', 'স্বাস্থ্য পরামর্শ', Icons.support_agent, const Color(0xFF00838F), () => const RequestFormScreen(type: 'ফ্রী পরামর্শ', serviceType: 'free_advice', hint: 'আপনার প্রশ্ন / সমস্যা লিখুন', doctors: [kPharmacyPerson])),
     ];
-    const categories = ['সব ওষুধ', 'জ্বর-ব্যথা', 'গ্যাস্ট্রিক', 'অ্যালার্জি', 'অ্যান্টিবায়োটিক', 'ভিটামিন', 'সিরাপ'];
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -666,23 +693,6 @@ class HomeScreen extends StatelessWidget {
               const LogoMark(size: 76),
             ]),
           ),
-          const SizedBox(height: 18),
-          // Category chips
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: categories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, i) => ActionChip(
-                label: Text(categories[i], style: TextStyle(fontSize: 16, color: i == 0 ? Colors.white : kPrimary, fontWeight: FontWeight.bold)),
-                backgroundColor: i == 0 ? kPrimary : const Color(0xFFE6F4F3),
-                side: BorderSide.none,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                onPressed: onGoMedicines,
-              ),
-            ),
-          ),
           const SizedBox(height: 20),
           const Text('আমাদের সেবাসমূহ', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
@@ -714,37 +724,6 @@ class HomeScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 8),
-          // Prescription banner card
-          InkWell(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrescriptionScreen())),
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(color: const Color(0xFFE6F4F3), borderRadius: BorderRadius.circular(20), border: Border.all(color: kPrimary.withOpacity(0.35))),
-              child: const Row(children: [
-                Icon(Icons.upload_file, color: kPrimary, size: 46),
-                SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('প্রেসক্রিপশন আপলোড করুন', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: kPrimary)),
-                    Text('ছবি পাঠান, ফার্মাসিস্ট যাচাই করে দাম জানিয়ে দেবেন', style: TextStyle(fontSize: 15)),
-                  ]),
-                ),
-                Icon(Icons.arrow_forward_ios, color: kPrimary),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(children: [
-            Expanded(child: ElevatedButton.icon(onPressed: () => callPhone(context), icon: const Icon(Icons.call, size: 26), label: const Text('কল করুন'))),
-            const SizedBox(width: 12),
-            Expanded(child: ElevatedButton.icon(
-              onPressed: () => openWhatsApp(context, 'আসসালামু আলাইকুম, ডাক্তারবাড়ী থেকে সেবা নিতে চাই।'),
-              icon: const Icon(Icons.chat, size: 26),
-              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('WhatsApp', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 17))),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
-            )),
-          ]),
           const SizedBox(height: 16),
           const Center(child: Text('$kAddress\n$kMobile', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 14))),
         ],
@@ -823,31 +802,46 @@ class Medicine {
   final String name, generic, company, pack;
   final int price;
   final String? id; // Supabase row id when fetched live
-  const Medicine(this.name, this.generic, this.company, this.pack, this.price, {this.id});
+  final String category;
+  const Medicine(this.name, this.generic, this.company, this.pack, this.price, {this.id, this.category = ''});
+}
+
+const kMedicineCategories = ['সব ওষুধ', 'জ্বর-ব্যথা', 'গ্যাস্ট্রিক', 'অ্যালার্জি', 'অ্যান্টিবায়োটিক', 'ভিটামিন', 'সিরাপ'];
+
+/// Guess a category from generic/name when the row has none (live Supabase rows).
+String guessMedicineCategory(String name, String generic) {
+  final t = '${name.toLowerCase()} ${generic.toLowerCase()}';
+  if (t.contains('syrup') || t.contains('সিরাপ')) return 'সিরাপ';
+  if (RegExp(r'paracetamol|ibuprofen|diclofenac|aceclofenac|ketorolac|tramadol|naproxen').hasMatch(t)) return 'জ্বর-ব্যথা';
+  if (RegExp(r'omeprazole|esomeprazole|pantoprazole|rabeprazole|antacid|famotidine|saccharomyces|domperidone').hasMatch(t)) return 'গ্যাস্ট্রিক';
+  if (RegExp(r'cetirizine|fexofenadine|chlorpheniramine|montelukast|loratadine|levocetirizine|desloratadine|rupatadine').hasMatch(t)) return 'অ্যালার্জি';
+  if (RegExp(r'azithromycin|ciprofloxacin|flucloxacillin|amoxicillin|cefixime|cefuroxime|metronidazole|doxycycline|levofloxacin|ceftriaxone').hasMatch(t)) return 'অ্যান্টিবায়োটিক';
+  if (RegExp(r'vitamin|calcium|iron|zinc|folic').hasMatch(t)) return 'ভিটামিন';
+  return '';
 }
 
 // SAMPLE data only — client must provide real list + prices (Phase 2: Supabase `medicines` table).
 const kMedicines = <Medicine>[
-  Medicine('Napa 500mg', 'Paracetamol', 'Beximco', '10টি ট্যাবলেট', 15),
-  Medicine('Napa Extra', 'Paracetamol + Caffeine', 'Beximco', '10টি ট্যাবলেট', 30),
-  Medicine('Ace 500mg', 'Paracetamol', 'Square', '10টি ট্যাবলেট', 15),
-  Medicine('Seclo 20mg', 'Omeprazole', 'Square', '10টি ক্যাপসুল', 60),
-  Medicine('Losectil 20mg', 'Omeprazole', 'Eskayef', '10টি ক্যাপসুল', 55),
-  Medicine('Maxpro 20mg', 'Esomeprazole', 'Renata', '10টি ট্যাবলেট', 90),
-  Medicine('Histacin 4mg', 'Chlorpheniramine', 'Square', '10টি ট্যাবলেট', 10),
-  Medicine('Alatrol 10mg', 'Cetirizine', 'Square', '10টি ট্যাবলেট', 25),
-  Medicine('Fexo 120mg', 'Fexofenadine', 'Square', '10টি ট্যাবলেট', 80),
-  Medicine('Monas 10mg', 'Montelukast', 'Acme', '10টি ট্যাবলেট', 150),
-  Medicine('Azithrocin 500mg', 'Azithromycin', 'Beximco', '3টি ট্যাবলেট', 105),
-  Medicine('Ciprocin 500mg', 'Ciprofloxacin', 'Square', '10টি ট্যাবলেট', 120),
-  Medicine('Flamex 500mg', 'Flucloxacillin', 'Square', '10টি ক্যাপসুল', 110),
+  Medicine('Napa 500mg', 'Paracetamol', 'Beximco', '10টি ট্যাবলেট', 15, category: 'জ্বর-ব্যথা'),
+  Medicine('Napa Extra', 'Paracetamol + Caffeine', 'Beximco', '10টি ট্যাবলেট', 30, category: 'জ্বর-ব্যথা'),
+  Medicine('Ace 500mg', 'Paracetamol', 'Square', '10টি ট্যাবলেট', 15, category: 'জ্বর-ব্যথা'),
+  Medicine('Seclo 20mg', 'Omeprazole', 'Square', '10টি ক্যাপসুল', 60, category: 'গ্যাস্ট্রিক'),
+  Medicine('Losectil 20mg', 'Omeprazole', 'Eskayef', '10টি ক্যাপসুল', 55, category: 'গ্যাস্ট্রিক'),
+  Medicine('Maxpro 20mg', 'Esomeprazole', 'Renata', '10টি ট্যাবলেট', 90, category: 'গ্যাস্ট্রিক'),
+  Medicine('Histacin 4mg', 'Chlorpheniramine', 'Square', '10টি ট্যাবলেট', 10, category: 'অ্যালার্জি'),
+  Medicine('Alatrol 10mg', 'Cetirizine', 'Square', '10টি ট্যাবলেট', 25, category: 'অ্যালার্জি'),
+  Medicine('Fexo 120mg', 'Fexofenadine', 'Square', '10টি ট্যাবলেট', 80, category: 'অ্যালার্জি'),
+  Medicine('Monas 10mg', 'Montelukast', 'Acme', '10টি ট্যাবলেট', 150, category: 'অ্যালার্জি'),
+  Medicine('Azithrocin 500mg', 'Azithromycin', 'Beximco', '3টি ট্যাবলেট', 105, category: 'অ্যান্টিবায়োটিক'),
+  Medicine('Ciprocin 500mg', 'Ciprofloxacin', 'Square', '10টি ট্যাবলেট', 120, category: 'অ্যান্টিবায়োটিক'),
+  Medicine('Flamex 500mg', 'Flucloxacillin', 'Square', '10টি ক্যাপসুল', 110, category: 'অ্যান্টিবায়োটিক'),
   Medicine('Orsaline-N', 'ORS', 'SMC', '1 প্যাকেট', 8),
-  Medicine('Antacid Plus', 'Aluminium + Magnesium', 'Square', '10টি ট্যাবলেট', 20),
-  Medicine('Sergel 20mg', 'Esomeprazole', 'Healthcare', '10টি ক্যাপসুল', 85),
-  Medicine('Econorm', 'Saccharomyces', 'Renata', '6টি ক্যাপসুল', 180),
-  Medicine('Calbo-D', 'Calcium + Vitamin D', 'Square', '10টি ট্যাবলেট', 70),
-  Medicine('Neuro-B', 'Vitamin B1+B6+B12', 'Square', '10টি ট্যাবলেট', 60),
-  Medicine('Adovas Syrup', 'Herbal Cough Syrup', 'Square', '100ml বোতল', 90),
+  Medicine('Antacid Plus', 'Aluminium + Magnesium', 'Square', '10টি ট্যাবলেট', 20, category: 'গ্যাস্ট্রিক'),
+  Medicine('Sergel 20mg', 'Esomeprazole', 'Healthcare', '10টি ক্যাপসুল', 85, category: 'গ্যাস্ট্রিক'),
+  Medicine('Econorm', 'Saccharomyces', 'Renata', '6টি ক্যাপসুল', 180, category: 'গ্যাস্ট্রিক'),
+  Medicine('Calbo-D', 'Calcium + Vitamin D', 'Square', '10টি ট্যাবলেট', 70, category: 'ভিটামিন'),
+  Medicine('Neuro-B', 'Vitamin B1+B6+B12', 'Square', '10টি ট্যাবলেট', 60, category: 'ভিটামিন'),
+  Medicine('Adovas Syrup', 'Herbal Cough Syrup', 'Square', '100ml বোতল', 90, category: 'সিরাপ'),
 ];
 
 class MedicineScreen extends StatefulWidget {
@@ -858,6 +852,7 @@ class MedicineScreen extends StatefulWidget {
 
 class _MedicineScreenState extends State<MedicineScreen> {
   String query = '';
+  String selectedCategory = 'সব ওষুধ';
   Map<Medicine, int> get cart => CartStore.items;
   List<Medicine> medicines = kMedicines;
   List<Map<String, String>> ads = [];
@@ -960,9 +955,12 @@ class _MedicineScreenState extends State<MedicineScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final list = medicines.where((m) =>
-        m.name.toLowerCase().contains(query.toLowerCase()) ||
-        m.generic.toLowerCase().contains(query.toLowerCase())).toList();
+    final list = medicines.where((m) {
+      final inCategory = selectedCategory == 'সব ওষুধ' || m.category == selectedCategory;
+      final q = query.toLowerCase();
+      final inQuery = m.name.toLowerCase().contains(q) || m.generic.toLowerCase().contains(q);
+      return inCategory && inQuery;
+    }).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('মেডিসিন সাপ্লাই')),
       body: Column(
@@ -978,6 +976,28 @@ class _MedicineScreenState extends State<MedicineScreen> {
               ),
             ),
           ),
+          // Category chips: tap to filter medicines by category
+          SizedBox(
+            height: 44,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+              itemCount: kMedicineCategories.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, i) {
+                final cat = kMedicineCategories[i];
+                final selected = cat == selectedCategory;
+                return ActionChip(
+                  label: Text(cat, style: TextStyle(fontSize: 16, color: selected ? Colors.white : kPrimary, fontWeight: FontWeight.bold)),
+                  backgroundColor: selected ? kPrimary : const Color(0xFFE6F4F3),
+                  side: BorderSide.none,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                  onPressed: () => setState(() => selectedCategory = cat),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
           // Owner availability ads: "eta pawa jacche, ota pawa jacche"
           if (ads.isNotEmpty)
             SizedBox(
@@ -1032,8 +1052,56 @@ class _MedicineScreenState extends State<MedicineScreen> {
               ),
             ]),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Column(children: [
+              InkWell(
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrescriptionScreen())),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: const Color(0xFFE6F4F3), borderRadius: BorderRadius.circular(20), border: Border.all(color: kPrimary.withOpacity(0.35))),
+                  child: const Row(children: [
+                    Icon(Icons.upload_file, color: kPrimary, size: 44),
+                    SizedBox(width: 14),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('প্রেসক্রিপশন আপলোড করুন', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: kPrimary)),
+                        Text('ছবি পাঠান, ফার্মাসিস্ট যাচাই করে দাম জানিয়ে দেবেন', style: TextStyle(fontSize: 15)),
+                      ]),
+                    ),
+                    Icon(Icons.arrow_forward_ios, color: kPrimary),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: ElevatedButton.icon(onPressed: () => callPhone(context), icon: const Icon(Icons.call, size: 26), label: const Text('কল করুন'))),
+                const SizedBox(width: 12),
+                Expanded(child: ElevatedButton.icon(
+                  onPressed: () => openWhatsApp(context, 'আসসালামু আলাইকুম, ডাক্তারবাড়ী থেকে সেবা নিতে চাই।'),
+                  icon: const Icon(Icons.chat, size: 26),
+                  label: const FittedBox(fit: BoxFit.scaleDown, child: Text('WhatsApp', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 17))),
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
+                )),
+              ]),
+            ]),
+          ),
           Expanded(
-            child: GridView.builder(
+            child: list.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        selectedCategory == 'সব ওষুধ'
+                            ? 'কোনো ওষুধ পাওয়া যায়নি।'
+                            : '$selectedCategory বিভাগে এখন কোনো ওষুধ নেই।\nপ্রেসক্রিপশন পাঠান বা কল করুন: $kMobile',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 17, color: Colors.grey),
+                      ),
+                    ),
+                  )
+                : GridView.builder(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
               itemCount: list.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -1093,7 +1161,7 @@ class _MedicineScreenState extends State<MedicineScreen> {
                   ),
                 );
               },
-            ),
+                  ),
           ),
           if (cartCount > 0)
             SafeArea(
@@ -1555,7 +1623,8 @@ class RequestFormScreen extends StatefulWidget {
   final String hint;
   final List<DoctorInfo> doctors;
   final String? initialDetails;
-  const RequestFormScreen({super.key, required this.type, required this.serviceType, required this.hint, this.doctors = const [], this.initialDetails});
+  final List<String> serviceList;
+  const RequestFormScreen({super.key, required this.type, required this.serviceType, required this.hint, this.doctors = const [], this.initialDetails, this.serviceList = const []});
   @override
   State<RequestFormScreen> createState() => _RequestFormScreenState();
 }
@@ -1576,6 +1645,28 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             ...widget.doctors.map((d) => DoctorCard(doctor: d)),
+            if (widget.serviceList.isNotEmpty)
+              Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: widget.serviceList
+                        .map((l) => Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Text(l,
+                                  style: TextStyle(
+                                      fontSize: l == widget.serviceList.first ? 19 : 15.5,
+                                      fontWeight: l == widget.serviceList.first ? FontWeight.bold : FontWeight.normal,
+                                      height: 1.35,
+                                      color: l == widget.serviceList.first ? kPrimary : Colors.black87)),
+                            ))
+                        .toList(),
+                  ),
+                ),
+              ),
             if (widget.doctors.isNotEmpty) ...[
               const SizedBox(height: 6),
               const Text('সিরিয়াল / অনুরোধ পাঠান', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
