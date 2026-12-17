@@ -284,26 +284,55 @@ class BackendService {
   static Future<List<Map<String, String>>?> fetchMedicineAds() async {
     try {
       final res = await http
-          .get(Uri.parse('$kSupabaseUrl/rest/v1/medicine_ads?select=title,details&is_active=eq.true&order=created_at.desc&limit=20'), headers: _headers)
+          .get(Uri.parse('$kSupabaseUrl/rest/v1/medicine_ads?select=title,details,image_url&is_active=eq.true&order=created_at.desc&limit=20'), headers: _headers)
           .timeout(const Duration(seconds: 15));
       if (res.statusCode != 200) return null;
       final rows = jsonDecode(res.body) as List;
       return rows.map((r) => {
             'title': (r['title'] ?? '').toString(),
             'details': (r['details'] ?? '').toString(),
+            'image_url': (r['image_url'] ?? '').toString(),
           }).toList();
     } catch (_) {
       return null;
     }
   }
 
+  /// Upload ad photo to Supabase Storage bucket 'medicine-ads' (public read).
+  /// Returns public URL on success, null on failure.
+  static Future<String?> uploadAdImage(Uint8List bytes) async {
+    final filename = '${DateTime.now().millisecondsSinceEpoch}.jpg';
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$kSupabaseUrl/storage/v1/object/medicine-ads/$filename'),
+            headers: {
+              'apikey': kSupabaseKey,
+              'Authorization': 'Bearer $kSupabaseKey',
+              'Content-Type': 'image/jpeg',
+              'x-upsert': 'true',
+            },
+            body: bytes,
+          )
+          .timeout(const Duration(seconds: 60));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return '$kSupabaseUrl/storage/v1/object/public/medicine-ads/$filename';
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Owner posts an ad via PIN-checked RPC (post_medicine_ad).
-  static Future<bool> submitMedicineAd({required String pin, required String title, required String details}) async {
+  static Future<bool> submitMedicineAd(
+      {required String pin, required String title, required String details, String? imageUrl}) async {
     try {
       final res = await http
           .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/post_medicine_ad'),
               headers: _headers,
-              body: jsonEncode({'p_pin': pin, 'p_title': title, 'p_details': details}))
+              body: jsonEncode(
+                  {'p_pin': pin, 'p_title': title, 'p_details': details, 'p_image_url': imageUrl}))
           .timeout(const Duration(seconds: 15));
       return res.statusCode >= 200 && res.statusCode < 300 && res.body.trim() == 'true';
     } catch (_) {
@@ -352,8 +381,19 @@ const kHomeoDoctors = <DoctorInfo>[
 ];
 
 const kDentalDoctors = <DoctorInfo>[
-  DoctorInfo('ডেন্টিস্ট খন্দকার রকিবুল ইসলাম',
-      ['বি এস সি ইন ডেন্টিস্ট্রি (ঢাকা বিশ্ববিদ্যালয়)', 'এফ টি (ঢাকা)'], '01731753013', photo: 'assets/doctor_dental.jpg'),
+  DoctorInfo('ডেন্টিস্ট খন্দকার রকিবুল ইসলাম', [
+    'বি এস সি ইন ডেন্টিস্ট্রি (ঢাকা বিশ্ববিদ্যালয়)',
+    'এফ টি (ঢাকা)',
+    'আমাদের চিকিৎসা সেবা সমূহ:',
+    '✳️ ব্যথাবিহীনভাবে দাঁত তোলা হয়।',
+    '✳️ পারসিলাইন ও কম্পোজিট ডেনচারের মাধ্যমে দাঁত বাঁধানো হয়।',
+    '✳️ ক্যাপ ও ব্রিজের মাধ্যমে কৃত্রিমভাবে দাঁত লাগানো হয়।',
+    '✳️ রুট ক্যানেল ট্রিটমেন্ট (RCT) করা হয়।',
+    '✳️ অ্যাপ্লাইন্স ও ব্রেসেস চিকিৎসার মাধ্যমে আঁকাবাঁকা, উঁচু দাঁত, ফাঁকা দাঁত সোজা ও সুন্দর করা হয়।',
+    '✳️ দাঁত পলিশিং, জি-আই, অ্যামালগাম ও কম্পোজিট ফিলিংসহ সকল প্রকার ফিলিং/পূটিং করা হয়।',
+    '✳️ আল্ট্রাসনিক স্কেলারের মাধ্যমে ক্লিনিং/দাঁতের ময়লা পরিষ্কার করা হয়।',
+    '✳️ বাচ্চাদের Pulpotomy & Pulpectomy করা হয়।',
+  ], '01731753013', photo: 'assets/doctor_dental.jpg'),
 ];
 
 const kHomeServiceDoctors = <DoctorInfo>[
@@ -841,26 +881,49 @@ class _MedicineScreenState extends State<MedicineScreen> {
     final pin = TextEditingController();
     final title = TextEditingController();
     final details = TextEditingController();
+    Uint8List? photoBytes;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('মেডিসিন অ্যাড দিন (মালিকের জন্য)', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'গোপন PIN *')),
-            const SizedBox(height: 12),
-            TextField(controller: title,
-                decoration: const InputDecoration(labelText: 'শিরোনাম * (যেমন: Napa Extra পাওয়া যাচ্ছে)')),
-            const SizedBox(height: 12),
-            TextField(controller: details, maxLines: 3,
-                decoration: const InputDecoration(labelText: 'বিবরণ (দাম / অফার / স্টক)')),
-          ]),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('মেডিসিন অ্যাড দিন (মালিকের জন্য)', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'গোপন PIN *')),
+              const SizedBox(height: 12),
+              TextField(controller: title,
+                  decoration: const InputDecoration(labelText: 'শিরোনাম * (যেমন: Napa Extra পাওয়া যাচ্ছে)')),
+              const SizedBox(height: 12),
+              TextField(controller: details, maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'বিবরণ (দাম / অফার / স্টক)')),
+              const SizedBox(height: 14),
+              if (photoBytes != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.memory(photoBytes!, height: 140, width: double.infinity, fit: BoxFit.cover),
+                ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  try {
+                    final picked = await ImagePicker()
+                        .pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 1600);
+                    if (picked == null) return;
+                    final bytes = await picked.readAsBytes();
+                    setDialogState(() => photoBytes = bytes);
+                  } catch (_) {}
+                },
+                icon: const Icon(Icons.photo_library),
+                label: Text(photoBytes == null ? 'ছবি যোগ করুন (ঐচ্ছিক)' : 'ছবি বদলান'),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('অ্যাড প্রকাশ করুন')),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('অ্যাড প্রকাশ করুন')),
-        ],
       ),
     );
     if (ok != true || !mounted) return;
@@ -869,8 +932,18 @@ class _MedicineScreenState extends State<MedicineScreen> {
           const SnackBar(content: Text('PIN ও শিরোনাম অবশ্যই দিতে হবে।', style: TextStyle(fontSize: 16))));
       return;
     }
+    String? imageUrl;
+    if (photoBytes != null) {
+      imageUrl = await BackendService.uploadAdImage(photoBytes);
+      if (!mounted) return;
+      if (imageUrl == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('ছবি আপলোড করা যায়নি — ইন্টারনেট দেখে আবার চেষ্টা করুন।', style: TextStyle(fontSize: 16))));
+        return;
+      }
+    }
     final done = await BackendService.submitMedicineAd(
-        pin: pin.text.trim(), title: title.text.trim(), details: details.text.trim());
+        pin: pin.text.trim(), title: title.text.trim(), details: details.text.trim(), imageUrl: imageUrl);
     if (!mounted) return;
     if (done) {
       _loadAds();
@@ -907,7 +980,7 @@ class _MedicineScreenState extends State<MedicineScreen> {
           // Owner availability ads: "eta pawa jacche, ota pawa jacche"
           if (ads.isNotEmpty)
             SizedBox(
-              height: 118,
+              height: 150,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
@@ -921,6 +994,12 @@ class _MedicineScreenState extends State<MedicineScreen> {
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if ((ads[i]['image_url'] ?? '').isNotEmpty)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.network(ads[i]['image_url']!,
+                            height: 56, width: double.infinity, fit: BoxFit.cover),
+                      ),
                     const Row(children: [
                       Icon(Icons.campaign, color: Colors.white, size: 22),
                       SizedBox(width: 6),
