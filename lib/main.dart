@@ -375,11 +375,15 @@ class DoctorInfo {
   final List<String> lines;
   final String mobile;
   final String? photo;
-  const DoctorInfo(this.name, this.lines, this.mobile, {this.photo});
+  // If set, mobile + call/WhatsApp block renders after this many lines
+  // (dental: contact above the services list). Null = contact at end.
+  final int? contactAfterLines;
+  const DoctorInfo(this.name, this.lines, this.mobile,
+      {this.photo, this.contactAfterLines});
 }
 
 const kHomeoDoctors = <DoctorInfo>[
-  DoctorInfo('ডাঃ সিমলা আক্তার', ['ডিএইচএমএস (ঢাকা)', 'BHB Reg. No: 42523'], '01746347900'),
+  DoctorInfo('ডাঃ সিমলা আক্তার', ['ডিএইচএমএস (ঢাকা)', 'BHB Reg. No: 42523'], '01746347900', photo: 'assets/simla.jpg'),
   DoctorInfo('ডাঃ মোঃ আব্দুল খালেক', ['ডিএইচএমএস (ঢাকা)', 'BHB Reg. No: 25814'], '01728021060'),
 ];
 
@@ -396,7 +400,7 @@ const kDentalDoctors = <DoctorInfo>[
     '✳️ দাঁত পলিশিং, জি-আই, অ্যামালগাম ও কম্পোজিট ফিলিংসহ সকল প্রকার ফিলিং/পূটিং করা হয়।',
     '✳️ আল্ট্রাসনিক স্কেলারের মাধ্যমে ক্লিনিং/দাঁতের ময়লা পরিষ্কার করা হয়।',
     '✳️ বাচ্চাদের Pulpotomy & Pulpectomy করা হয়।',
-  ], '01731753013', photo: 'assets/doctor_dental.jpg'),
+  ], '01731753013', photo: 'assets/doctor_dental.jpg', contactAfterLines: 2),
 ];
 
 const kHomeoServices = <String>[
@@ -431,7 +435,7 @@ const kHomeServiceDoctors = <DoctorInfo>[
     'মা ও শিশু রোগে স্পেশাল ট্রেনিংপ্রাপ্ত',
     'উপ-সহকারী কমিউনিটি মেডিকেল অফিসার, ডাক্তারবাড়ী হোম সার্ভিস',
     'বিএমডিসি রেজি: নং- ১৭৬৮৬',
-  ], '01756841603'),
+  ], '01756841603', photo: 'assets/sumi.jpg'),
 ];
 
 const kLabDoctors = <DoctorInfo>[
@@ -443,7 +447,7 @@ const kLabDoctors = <DoctorInfo>[
     'State Medical Faculty of Bangladesh',
     'অভিজ্ঞতা: Biochemist, Anwer Khan Modern Medical College Hospital; Molecular Biologist, Prescription Point Ltd.; Lab In-Charge, Daskhinkhan Paribaric Hospital',
     'Gmail: bioinfo.sazib@gmail.com',
-  ], '01776706321'),
+  ], '01776706321', photo: 'assets/sazib.jpg'),
 ];
 
 const kPharmacyPerson = DoctorInfo(
@@ -453,6 +457,42 @@ const kPharmacyPerson = DoctorInfo(
 class DoctorCard extends StatelessWidget {
   final DoctorInfo doctor;
   const DoctorCard({super.key, required this.doctor});
+
+  List<Widget> _lines(Iterable<String> lines) => lines
+      .map((l) => Padding(
+            padding: const EdgeInsets.only(bottom: 3),
+            child: Text(l, style: const TextStyle(fontSize: 15.5, height: 1.3)),
+          ))
+      .toList();
+
+  List<Widget> _contact(BuildContext context) => [
+        const SizedBox(height: 6),
+        Text('মোবাইল: ${doctor.mobile}',
+            style: const TextStyle(
+                fontSize: 16, fontWeight: FontWeight.bold, color: kPrimary)),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: ElevatedButton.icon(
+              onPressed: () => callNumber(context, doctor.mobile),
+              icon: const Icon(Icons.call),
+              label: const Text('কল করুন'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: ElevatedButton.icon(
+              onPressed: () => whatsAppNumber(context, doctor.mobile,
+                  'আসসালামু আলাইকুম, ডাক্তারবাড়ী অ্যাপ থেকে সেবা নিতে চাই।'),
+              icon: const Icon(Icons.chat),
+              label: const Text('WhatsApp'),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF25D366)),
+            ),
+          ),
+        ]),
+      ];
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -464,14 +504,19 @@ class DoctorCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              CircleAvatar(
-                radius: 34,
-                backgroundColor: const Color(0xFFE6F4F3),
-                backgroundImage: doctor.photo == null ? null : AssetImage(doctor.photo!),
-                child: doctor.photo == null
-                    ? const Icon(Icons.person, size: 38, color: kPrimary)
-                    : null,
-              ),
+              doctor.photo == null
+                  ? const CircleAvatar(
+                      radius: 34,
+                      backgroundColor: Color(0xFFE6F4F3),
+                      child: Icon(Icons.person, size: 38, color: kPrimary),
+                    )
+                  : ClipOval(
+                      child: Image.asset(doctor.photo!,
+                          width: 68,
+                          height: 68,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter),
+                    ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(doctor.name,
@@ -479,33 +524,14 @@ class DoctorCard extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 10),
-            ...doctor.lines.map((l) => Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Text(l, style: const TextStyle(fontSize: 15.5, height: 1.3)),
-                )),
-            const SizedBox(height: 6),
-            Text('মোবাইল: ${doctor.mobile}',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kPrimary)),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => callNumber(context, doctor.mobile),
-                  icon: const Icon(Icons.call),
-                  label: const Text('কল করুন'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => whatsAppNumber(context, doctor.mobile,
-                      'আসসালামু আলাইকুম, ডাক্তারবাড়ী অ্যাপ থেকে সেবা নিতে চাই।'),
-                  icon: const Icon(Icons.chat),
-                  label: const Text('WhatsApp'),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
-                ),
-              ),
-            ]),
+            ..._lines(doctor.contactAfterLines == null
+                ? doctor.lines
+                : doctor.lines.take(doctor.contactAfterLines!)),
+            ..._contact(context),
+            if (doctor.contactAfterLines != null) ...[
+              const SizedBox(height: 12),
+              ..._lines(doctor.lines.skip(doctor.contactAfterLines!)),
+            ],
           ],
         ),
       ),
@@ -718,7 +744,20 @@ class HomeScreen extends StatelessWidget {
                     child: Icon(s.icon, size: 34, color: s.color),
                   ),
                   const SizedBox(height: 8),
-                  Text(s.title, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, height: 1.15)),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(s.title.replaceAll(' ', '\n'),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          softWrap: false,
+                          style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.bold,
+                              height: 1.15)),
+                    ),
+                  ),
                 ]),
               );
             },
