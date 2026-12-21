@@ -883,6 +883,21 @@ const kMedicines = <Medicine>[
   Medicine('Adovas Syrup', 'Herbal Cough Syrup', 'Square', '100ml বোতল', 90, category: 'সিরাপ'),
 ];
 
+// বকুল স্যারের দেওয়া E-Pharmacy সুযোগ-সুবিধা — হুবহু (2026-12-20)
+const kEPharmacyFacilities = <String>[
+  'প্রেসক্রিপশনের ছবি পাঠিয়ে ঔষধ অর্ডার করার সুবিধা।',
+  'ফার্মাসিস্টের সাথে কথা বলেও ওষুধ অর্ডার করার সুযোগ।',
+  'ঔষধের দাম ও যেকোনো তথ্য অর্ডার করার আগেই জানার সুযোগ।',
+  'হাতের মোবাইল থেকেই অর্ডার করার সুযোগ।',
+  'প্রেসক্রিপশন অনুযায়ী ঔষধ সাপ্লাই।',
+  'ফার্মাসিস্টের তত্ত্বাবধানে ওষুধ সরবরাহ।',
+  'নিরাপদ প্যাকেজিং ও মেয়াদ যাচাই নিশ্চিতকরণ।',
+  'দ্রুত ও নির্ভরযোগ্য হোম ডেলিভারির ব্যবস্থা।',
+  'নির্দিষ্ট পরিমাণের বেশি অর্ডারে ফ্রি হোম ডেলিভারির সুবিধা।',
+  'জরুরি ঔষধের জন্য এক্সপ্রেস ডেলিভারির অপশন।',
+  'নিয়মিত ক্রেতাদের জন্য বিশেষ ডিসকাউন্টের ব্যবস্থা।',
+];
+
 class MedicineScreen extends StatefulWidget {
   const MedicineScreen({super.key});
   @override
@@ -1049,44 +1064,6 @@ class _MedicineScreenState extends State<MedicineScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          // Owner availability ads: "eta pawa jacche, ota pawa jacche"
-          if (ads.isNotEmpty)
-            SizedBox(
-              height: 150,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                itemCount: ads.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (context, i) => Container(
-                  width: 280,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [kPrimary, kSecondary]),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if ((ads[i]['image_url'] ?? '').isNotEmpty)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.network(ads[i]['image_url']!,
-                            height: 56, width: double.infinity, fit: BoxFit.cover),
-                      ),
-                    const Row(children: [
-                      Icon(Icons.campaign, color: Colors.white, size: 22),
-                      SizedBox(width: 6),
-                      Text('পাওয়া যাচ্ছে', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold)),
-                    ]),
-                    const SizedBox(height: 4),
-                    Text(ads[i]['title']!, maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-                    if ((ads[i]['details'] ?? '').isNotEmpty)
-                      Text(ads[i]['details']!, maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white70, fontSize: 14)),
-                  ]),
-                ),
-              ),
-            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
             child: Row(children: [
@@ -1138,6 +1115,79 @@ class _MedicineScreenState extends State<MedicineScreen> {
               ]),
             ]),
           ),
+          // E-Pharmacy সুযোগ-সুবিধাসমূহ (বকুল স্যারের ১১টা পয়েন্ট, হুবহু)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('⚕️ E-Pharmacy-এর সুযোগ-সুবিধাসমূহ',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: kPrimary)),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE3ECEC)),
+                ),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < kEPharmacyFacilities.length; i++)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: i == kEPharmacyFacilities.length - 1 ? 0 : 12),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          CircleAvatar(
+                            radius: 15,
+                            backgroundColor: const Color(0xFFE6F4F3),
+                            child: Text('${i + 1}',
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: kPrimary)),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(kEPharmacyFacilities[i], style: const TextStyle(fontSize: 16.5, height: 1.35))),
+                        ]),
+                      ),
+                  ],
+                ),
+              ),
+            ]),
+          ),
+          // Owner availability ads: "eta pawa jacche, ota pawa jacche"
+          if (ads.isNotEmpty)
+            SizedBox(
+              height: 150,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                itemCount: ads.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, i) => Container(
+                  width: 280,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [kPrimary, kSecondary]),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if ((ads[i]['image_url'] ?? '').isNotEmpty)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.network(ads[i]['image_url']!,
+                            height: 56, width: double.infinity, fit: BoxFit.cover),
+                      ),
+                    const Row(children: [
+                      Icon(Icons.campaign, color: Colors.white, size: 22),
+                      SizedBox(width: 6),
+                      Text('পাওয়া যাচ্ছে', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold)),
+                    ]),
+                    const SizedBox(height: 4),
+                    Text(ads[i]['title']!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+                    if ((ads[i]['details'] ?? '').isNotEmpty)
+                      Text(ads[i]['details']!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                  ]),
+                ),
+              ),
+            ),
           list.isEmpty
               ? Center(
                     child: Padding(
